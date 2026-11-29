@@ -221,7 +221,7 @@ def _same_year_learning(lays: pd.DataFrame, wb: pd.DataFrame) -> pd.DataFrame:
     data["lays"] = pd.to_numeric(data["lays"], errors="coerce")
     if "country" not in data:
         data["country"] = pd.NA
-    if wb.empty or "HD.HCI.EYRS" not in wb:
+    if wb.empty or not wb["indicator_code"].eq("HD.HCI.EYRS").any():
         paired = pd.DataFrame(columns=["iso3", "year", "lays", "HD.HCI.EYRS"])
     else:
         hci = wb.loc[wb["indicator_code"].eq("HD.HCI.EYRS"),
