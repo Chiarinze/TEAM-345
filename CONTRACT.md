@@ -62,41 +62,43 @@ def match_peers(scored: pd.DataFrame, iso3: str, k: int = 3) -> dict: ...
 def peer_scorecard(scored: pd.DataFrame, iso3: str,
                    peers: list[str]) -> pd.DataFrame: ...
 
-# src/circular_matrix.py (Module C)
-def grid_tier(rural_elec_pct: float | None) -> int | None: ...
-def lifecycle_comparison(
-    modality: str,
-    num_learners: int,
-    grid_tier: int,
-    assumptions: dict,
-    horizon_years: int = 5
-) -> dict:
-    """Return 5-year TCO, paper_t, ewaste_kg, co2e_t, and sensitivity metrics."""
-    ...
+# src/circular_matrix.py (Module C)  -- updated 29 Nov to match the implementation (spec section 12)
+def load_assumptions(path=DEFAULT_ASSUMPTIONS_PATH) -> dict: ...   # {name: {base, low, high, unit, source}}
+def grid_tier(elec_rural: float | None, assumptions: Mapping | None = None) -> int: ...  # None -> 1 (flagged by callers)
+def lifecycle_comparison(row: Mapping, assumptions: Mapping, learners: int = 100_000,
+                         horizon_years: int = 5, sensitivity: float = 0.0,
+                         rank_by: str = "co2e_t") -> dict:
+    """All three scenarios: {'tier', 'tier_assumed', 'modality', 'scenarios': {s: {tco_usd, paper_t,
+    ewaste_kg, co2e_t}}, 'ranking', 'ranking_flips_at', 'ranking_flip_detail', 'sensitivity_table', ...}."""
+def scenario_lifecycle(modality: str, num_learners: int, grid_tier: int, assumptions: Mapping,
+                       horizon_years: int = 5) -> dict: ...   # one scenario (the older per-modality form)
+def footprint_baseline(row: Mapping, assumptions: Mapping, learners: int = 100_000,
+                       horizon_years: int = 5) -> dict: ...   # status-quo print footprint for the receipt
 
-# src/optimizer.py (Module D)
-def check_feasibility(
-    budget_usd: float,
-    weights: dict,
-    gpi: float | None,
-    grid_tier: int | None
-) -> dict:
-    """Return {'feasible': bool, 'reason': str | None, 'max_feasible_budget': float | None}."""
-    ...
+# src/optimizer.py (Module D)  -- updated 29 Nov to match the implementation (spec section 12)
+GUARDRAILS = {"equity_floor_share": 0.25, "parity_band": 0.05, "bundling_ratio": 0.5}
 
-def optimize(
-    budget_usd: float,
-    weights: dict,
-    scenario: str,
-    gpi: float | None,
-    grid_tier: int | None,
-    coef_table: pd.DataFrame
-) -> dict:
-    """Solve 3-tranche LP allocating budget across 4 levers.
+def load_coef_table(path=DEFAULT_COEF_PATH) -> pd.DataFrame: ...  # adds numeric unit_cost_usd
 
-    Return {'allocations': dict, 'outcomes': dict, 'status': str, 'evidence_tiers': dict}.
+def check_feasibility(row: Mapping, budget_usd: float, weights: Sequence[float],
+                      guardrails: Mapping | None = None, coef: pd.DataFrame | None = None,
+                      scenario: str = "base") -> list[str]:
+    """[] means feasible. Checks budget > 0, three non-negative weights summing to 1, a known scenario,
+    and that the equity floor fits within lever 3's caps (reports the maximum feasible floor and budget)."""
+
+def optimize(row: Mapping, budget_usd: float, weights: Sequence[float] = (0.4, 0.4, 0.2),
+             scenario: str = "base", guardrails: Mapping | None = None,
+             coef: pd.DataFrame | None = None, force_fallback: bool = False) -> dict:
+    """weights = (retention, learning, environment). Solved with scipy.optimize.linprog (HiGHS);
+    rule-based fallback with the same guardrails if the solver fails.
+
+    Returns {'status': 'optimal' | 'infeasible', 'method', 'diagnostics': [str],
+             'allocation': [{'lever', 'tranche', 'spend_usd'}], 'by_lever': {1..4: usd}, 'spent_usd',
+             'caps_usd', 'outcomes': {'learners_retained_5y', 'lays_gain', 'co2e_avoided_t'},
+             'binding': [str], 'evidence_tiers': {1..4: str}, 'context': {multipliers},
+             'equity': {'gpi_sec', 'guardrail_active', 'disadvantaged', 'lever3_share'},
+             'one_to_one_tablets_offered': False, 'lever2_modality_tier', 'note', ...}.
     """
-    ...
 
 # src/brief_exporter.py
 def brief_markdown(
@@ -138,3 +140,10 @@ Keep total-spend and primary/secondary level-share observations aligned to the s
 `edu_spend_total_nominal_usd` is computed only from same-year current GDP and total education expenditure share; include `edu_spend_total_year` and `edu_spend_total_tier`. `edu_spend_primary_nominal_usd`, `edu_spend_secondary_nominal_usd`, and `edu_spend_prim_sec_nominal_usd` prefer a same-year GDP + total education share + primary and secondary level-share bundle (`edu_spend_prim_sec_method=level_share`). If that is unavailable, they may be estimated from same-year per-student government expenditure and same-level pupil enrollment (`edu_spend_prim_sec_method=per_student_x_enrollment`): GDP per capita (current USD) × per-student spend (% GDP per capita) × pupils, independently for primary and secondary. This inverts the World Bank per-student series definition; it is an estimate, must show the method and shared observation year, and excludes tertiary. If neither complete bundle is available, keep the eligible amount missing. `edu_spend_prim_sec_year` and `edu_spend_prim_sec_tier` identify the inputs used.
 
 The shared `coef_table.csv` columns follow spec section 6.4. `co2e_per_usd_m` means metric tons of CO2e avoided per USD 1M allocated. Current nonblank scenario coefficients are provisional team assumptions for interface/solver development, not estimates supplied by GEEAP or an LCA study; do not report them as evidence-backed deck results. Each source note and evidence label must describe this distinction.
+
+## Optimizer implementation notes (29 Nov 2026)
+
+- **Solver:** SciPy HiGHS (`scipy.optimize.linprog`) instead of PuLP/CBC. PuLP 4.x no longer bundles CBC, so the spec's "confirm CBC on Streamlit Cloud" check fails. SciPy ships with scikit-learn.
+- **Tranche caps:** `U[k,m] = s[m] * min(B, C[k] * N[k])` instead of `s[m] * C[k] * N[k]`. At national scale `C*N` runs to billions, so a USD 25M budget never left tranche 1 and the solver went all-in on one lever. Sizing tranches by the smaller of the budget and the lever's reach restores the diminishing returns the spec intends, while still capping small countries by reach.
+- **Country context (spec 6.4):** unit costs scale with GDP per person vs a $1,000 reference (clipped 0.5–4×), and per-dollar impacts are divided by the same factor; lever 3 retention scales with the disadvantaged gender's cliff vs the 16.82 pp panel median (clipped 0.25–3×); LAYS impact scales with leakage vs the 0.3371 panel median (clipped 0.5–1.5×). Multipliers are returned in `context` and shown in the app.
+- **Lever 3 reach** when cliff data is missing: out-of-school count, else the 0–14 population (an upper bound, flagged in diagnostics).
