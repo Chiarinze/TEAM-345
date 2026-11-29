@@ -33,6 +33,8 @@ INDICATORS = {
     "SE.PRM.ENRL.TC.ZS": "Pupil-teacher ratio, primary",
     "SE.XPD.PRIM.PC.ZS": "Initial government funding per primary student (% of GDP pc)",
     "SE.XPD.SECO.PC.ZS": "Initial government funding per secondary student (% of GDP pc)",
+    "SE.PRM.ENRL": "Primary education pupils",
+    "SE.SEC.ENRL": "Secondary education pupils",
 }
 
 

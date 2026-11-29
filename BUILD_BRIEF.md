@@ -43,7 +43,7 @@ Secondary GPI = female secondary NER / male secondary NER
 
 Show Ghost Spend as a range: peer-avoidable (low) through total against the 625 benchmark (high). Avoidable spend is unavailable when peer data is insufficient. Do not clamp ERY; require `0 < ery <= 1` when building the panel.
 
-For this lead implementation, use nominal/current USD and scope the receipt to primary + secondary government education spending. Level shares and GDP must refer to the same year. If both level shares are not available, leave eligible spending missing rather than include tertiary spending.
+For this lead implementation, use nominal/current USD and scope the receipt to primary + secondary government education spending. Prefer level shares and GDP from the same year. If that bundle is unavailable, use only the clearly labeled same-year per-student spend × pupil-count estimate specified in `CONTRACT.md`; otherwise leave eligible spending missing. Never include tertiary spending or substitute total all-level spend.
 
 ```text
 edu_spend_total_nominal_usd = edu_exp_pct_gdp / 100 * gdp_current_usd
@@ -56,7 +56,7 @@ dropout_spend_estimate_usd = secondary_spend_nominal_usd * relative_primary_seco
 
 - Build a sovereign-country master panel keyed uniquely by ISO-3; keep special codes such as `OWID_KOS`. Keep aggregates and non-sovereign rows out of country modeling; store them separately in `historical_blocs.parquet` for the long-run macro visual.
 - Anchor values to 2020: use the latest valid observation from 2015–2021, falling back to 2010–2014 only when needed. For each metric record `{metric}_year` and `{metric}_tier`: `Observed` (2018–2021), `Recent` (2015–2017), `Historical` (2010–2014), or `Missing`. Never silently impute.
-- Cache World Bank API v2 indicator pulls locally, join on ISO-3, and produce a coverage report. Core indicators include HCI expected years, education spending (% GDP), GDP per capita at current prices (nominal), GDP current US$, total and 0–14 population, rural share, national/rural electricity, primary pupil-teacher ratio, and out-of-school counts. Gender enrollment comes from the OWID starter data. Per-student spending is optional and may enter the peer baseline only if at least 80% of the training set is non-null.
+- Cache World Bank API v2 indicator pulls locally, join on ISO-3, and produce a coverage report. Core indicators include HCI expected years, education spending (% GDP), GDP per capita at current prices (nominal), GDP current US$, total and 0–14 population; primary and secondary per-student spend plus pupil counts where share data are unavailable, rural share, national/rural electricity, primary pupil-teacher ratio, and out-of-school counts. Gender enrollment comes from the OWID starter data. Per-student spending is optional and may enter the peer baseline only if at least 80% of the training set is non-null.
 - Out-of-school burden is the latest 2015–2019 count divided by population ages 0–14. Treat this as a rough burden proxy, not a precise enrollment rate.
 - Required early checks: verify `HD.HCI.EYRS` and reproduce the harmonized test score for five countries; report Nigeria’s post-2015 coverage in the README; measure per-student-spend coverage; confirm CBC works on Streamlit Cloud; confirm official submission details.
 
@@ -136,7 +136,7 @@ The thin slice is end-to-end on real master-panel data: select Chad (or another 
 
 ## Lead contract decisions (29 Nov 2026)
 
-This section supersedes the original all-level spend example above for the ML lead implementation. Use nominal/current USD and primary + secondary expenditure for Ghost Spend, excluding tertiary/university allocation. If level shares cannot be observed in the same spending year, keep the eligible amount missing rather than use total all-level spending. The receipt also carries `spend_lost_to_dropouts_est_usd`, a clearly qualified estimate based on the primary-to-secondary NER gap; it is not observed or causal “lost spend.” See `CONTRACT.md` for frozen column names, source inputs, formulas, and function signatures. The synthetic stub must never supply pitch or policy numbers.
+This section supersedes the original all-level spend example above for the ML lead implementation. Use nominal/current USD and primary + secondary expenditure for Ghost Spend, excluding tertiary/university allocation. Prefer same-year level shares; when unavailable, the labeled per-student × same-year pupil-count estimate in `CONTRACT.md` is allowed. If neither bundle exists, keep eligible spending missing; never use total all-level spending as a substitute. The receipt also carries `spend_lost_to_dropouts_est_usd`, a clearly qualified estimate based on the primary-to-secondary NER gap; it is not observed or causal “lost spend.” See `CONTRACT.md` for frozen column names, source inputs, formulas, and function signatures. The synthetic stub must never supply pitch or policy numbers.
 
 
 

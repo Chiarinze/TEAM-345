@@ -1,6 +1,6 @@
 # Synthetic Stub Data (Frozen Contract)
 
-`eduyield_master_stub.csv` and `eduyield_scored_stub.csv` (and their `.parquet` counterparts) contain synthetic values for contract, UI, and test development across all 84 base columns and 94 scored columns.
+`eduyield_master_stub.csv` and `eduyield_scored_stub.csv` (and their `.parquet` counterparts) contain synthetic values for contract, UI, and test development across all 93 base columns and 103 scored columns.
 
 ### Files Available:
 - `eduyield_master_stub.csv` / `.parquet`: Conforms exactly to `MASTER_PANEL_COLUMNS` from `CONTRACT.md`. Contains 16 synthetic sovereign countries across Low, Lower-Middle, and Upper-Middle income groups and Grid Tiers 1, 2, and 3.

@@ -74,6 +74,15 @@ def ghost_spend_receipt(row: pd.Series, assumptions: dict) -> dict:
         "spending": "High" if spend_tier == "Observed" else ("Medium" if spend_tier == "Recent" else ("Low" if spend_tier == "Historical" else "Missing")),
         "peers": "Available" if peer_ery is not None else "Missing",
     }
+    ery_year = row.get("ery_year")
+    spend_year = row.get("edu_spend_prim_sec_year")
+    year_gap = (abs(int(ery_year) - int(spend_year))
+                if pd.notna(ery_year) and pd.notna(spend_year) else None)
+    spend_method = row.get("edu_spend_prim_sec_method", "Missing")
+    spend_method = "Missing" if pd.isna(spend_method) else str(spend_method)
+    spend_basis = row.get("spend_basis", "primary + secondary source unavailable")
+    spend_basis = ("primary + secondary source unavailable"
+                   if pd.isna(spend_basis) else str(spend_basis))
     return {
         "iso3": row.get("iso3"),
         "country": row.get("country"),
@@ -86,6 +95,15 @@ def ghost_spend_receipt(row: pd.Series, assumptions: dict) -> dict:
         "spend_usd": _rounded(eligible_spend),
         "spend_currency": "nominal USD",
         "spend_scope": "primary + secondary",
+        "spend_method": spend_method,
+        "spend_basis": spend_basis,
+        "spend_year": int(spend_year) if pd.notna(spend_year) else None,
+        "ery_year": int(ery_year) if pd.notna(ery_year) else None,
+        "spend_learning_year_gap": year_gap,
+        "temporal_alignment_warning": (
+            f"Spending year and ERY year differ by {year_gap} years; interpret the monetary result as historical/contextual."
+            if year_gap is not None and year_gap > 1 else None
+        ),
         "ghost_spend_total_usd": _rounded(total_ghost),
         "ghost_spend_avoidable_usd": _rounded(avoidable),
         "spend_lost_to_dropouts_est_usd": _rounded(dropout_exposure),

@@ -27,6 +27,8 @@ INDICATORS = {
     "ptr_primary": "SE.PRM.ENRL.TC.ZS",
     "spend_pc_prim_pct_gdp_pc": "SE.XPD.PRIM.PC.ZS",
     "spend_pc_sec_pct_gdp_pc": "SE.XPD.SECO.PC.ZS",
+    "enrol_prim_count": "SE.PRM.ENRL",
+    "enrol_sec_count": "SE.SEC.ENRL",
 }
 
 ISO3_RE = re.compile(r"^[A-Z]{3}$")
@@ -82,6 +84,12 @@ MASTER_PANEL_COLUMNS = [
     "spend_pc_sec_pct_gdp_pc",
     "spend_pc_sec_pct_gdp_pc_year",
     "spend_pc_sec_pct_gdp_pc_tier",
+    "enrol_prim_count",
+    "enrol_prim_count_year",
+    "enrol_prim_count_tier",
+    "enrol_sec_count",
+    "enrol_sec_count_year",
+    "enrol_sec_count_tier",
     "prim_ner_f",
     "prim_ner_m",
     "sec_ner_f",
@@ -111,10 +119,13 @@ MASTER_PANEL_COLUMNS = [
     "edu_spend_total_nominal_usd",
     "edu_spend_prim_sec_year",
     "edu_spend_prim_sec_tier",
+    "edu_spend_prim_sec_method",
     "edu_exp_prim_share_pct_edu_spend_year",
     "edu_exp_sec_share_pct_edu_spend_year",
     "edu_spend_primary_nominal_usd",
     "edu_spend_secondary_nominal_usd",
+    "edu_spend_primary_method",
+    "edu_spend_secondary_method",
     "edu_spend_prim_sec_nominal_usd",
     "edu_spend_year",
     "edu_spend_tier",
@@ -307,7 +318,15 @@ def build_master_panel(raw_dir: str, cache_dir: str) -> pd.DataFrame:
                 (learning, wb_latest, gender_frame, oos_frame, metadata) if not frame.empty]
     if not iso_sets:
         raise ValueError("No sovereign ISO-3 records were found in the normalized inputs")
-    iso3s = sorted(set.union(*iso_sets))
+    observed_iso3s = set.union(*iso_sets)
+    # The official World Bank country file is the authoritative country whitelist;
+    # this prevents valid-looking 3-letter aggregates (for example ECS and LTE)
+    # from entering country-level counts and peer models.
+    sovereign_iso3s = set(metadata["iso3"].dropna()) if not metadata.empty else set()
+    preserved_special = observed_iso3s & SPECIAL_SOVEREIGN_CODES
+    iso3s = sorted((observed_iso3s & sovereign_iso3s) | preserved_special)
+    if not iso3s:
+        raise ValueError("No sovereign ISO-3 records remain after applying country metadata")
     panel = pd.DataFrame({"iso3": iso3s})
     panel = _merge_metric(panel, learning)
     panel = _merge_metric(panel, wb_latest)
@@ -345,6 +364,7 @@ def build_master_panel(raw_dir: str, cache_dir: str) -> pd.DataFrame:
         "rural_pop_pct", "edu_exp_pct_gdp", "edu_exp_prim_share_pct_edu",
         "edu_exp_sec_share_pct_edu", "elec_nat", "elec_rural", "ptr_primary",
         "spend_pc_prim_pct_gdp_pc", "spend_pc_sec_pct_gdp_pc",
+        "enrol_prim_count", "enrol_sec_count",
     ]
     for col in numeric_inputs:
         if col not in panel:
@@ -436,6 +456,66 @@ def build_master_panel(raw_dir: str, cache_dir: str) -> pd.DataFrame:
             "edu_spend_primary_nominal_usd", "edu_spend_secondary_nominal_usd",
             "edu_spend_prim_sec_nominal_usd",
         ]], on="iso3", how="left")
+        has_direct = panel["edu_spend_prim_sec_nominal_usd"].notna()
+        panel.loc[has_direct, "edu_spend_primary_method"] = "level_share"
+        panel.loc[has_direct, "edu_spend_secondary_method"] = "level_share"
+        panel.loc[has_direct, "edu_spend_prim_sec_method"] = "level_share"
+
+    # Fallback: invert the World Bank per-student expenditure ratio using the
+    # same-year pupil count. The metadata defines per-student expenditure as
+    # government spending divided by pupils at that level; this stays nominal
+    # because GDP per capita is current USD. Use only where direct level shares
+    # did not produce an estimate.
+    for col in ("edu_spend_primary_nominal_usd", "edu_spend_secondary_nominal_usd",
+                "edu_spend_prim_sec_nominal_usd"):
+        if col not in panel:
+            panel[col] = np.nan
+    for col in ("edu_spend_primary_method", "edu_spend_secondary_method",
+                "edu_spend_prim_sec_method"):
+        if col not in panel:
+            panel[col] = "Missing"
+
+    fallback_codes = [
+        INDICATORS["gdp_pc_usd"], INDICATORS["spend_pc_prim_pct_gdp_pc"],
+        INDICATORS["spend_pc_sec_pct_gdp_pc"], INDICATORS["enrol_prim_count"],
+        INDICATORS["enrol_sec_count"],
+    ]
+    fallback = latest_bundle(fallback_codes)
+    if not fallback.empty:
+        fallback = fallback.rename(columns={
+            "year": "_fallback_year",
+            INDICATORS["gdp_pc_usd"]: "_fallback_gdp_pc_usd",
+            INDICATORS["spend_pc_prim_pct_gdp_pc"]: "_fallback_prim_pct_gdp_pc",
+            INDICATORS["spend_pc_sec_pct_gdp_pc"]: "_fallback_sec_pct_gdp_pc",
+            INDICATORS["enrol_prim_count"]: "_fallback_prim_enrol",
+            INDICATORS["enrol_sec_count"]: "_fallback_sec_enrol",
+        })
+        fallback["_fallback_primary_usd"] = (
+            fallback["_fallback_gdp_pc_usd"] * fallback["_fallback_prim_pct_gdp_pc"]
+            / 100 * fallback["_fallback_prim_enrol"])
+        fallback["_fallback_secondary_usd"] = (
+            fallback["_fallback_gdp_pc_usd"] * fallback["_fallback_sec_pct_gdp_pc"]
+            / 100 * fallback["_fallback_sec_enrol"])
+        fallback["_fallback_tier"] = fallback["_fallback_year"].map(_tier)
+        panel = panel.merge(fallback[["iso3", "_fallback_year", "_fallback_tier",
+                                      "_fallback_primary_usd", "_fallback_secondary_usd"]],
+                            on="iso3", how="left")
+        has_direct = panel["edu_spend_prim_sec_nominal_usd"].notna()
+        use_fallback = (~has_direct & panel["_fallback_primary_usd"].notna()
+                        & panel["_fallback_secondary_usd"].notna())
+        panel.loc[use_fallback, "edu_spend_primary_nominal_usd"] = panel.loc[use_fallback, "_fallback_primary_usd"]
+        panel.loc[use_fallback, "edu_spend_secondary_nominal_usd"] = panel.loc[use_fallback, "_fallback_secondary_usd"]
+        panel.loc[use_fallback, "edu_spend_prim_sec_nominal_usd"] = (
+            panel.loc[use_fallback, "_fallback_primary_usd"]
+            + panel.loc[use_fallback, "_fallback_secondary_usd"])
+        panel.loc[use_fallback, "edu_spend_prim_sec_year"] = panel.loc[use_fallback, "_fallback_year"]
+        panel.loc[use_fallback, "edu_spend_prim_sec_tier"] = panel.loc[use_fallback, "_fallback_tier"]
+        panel.loc[use_fallback, "edu_spend_primary_method"] = "per_student_x_enrollment"
+        panel.loc[use_fallback, "edu_spend_secondary_method"] = "per_student_x_enrollment"
+        panel.loc[use_fallback, "edu_spend_prim_sec_method"] = "per_student_x_enrollment"
+        panel = panel.drop(columns=["_fallback_year", "_fallback_tier",
+                                    "_fallback_primary_usd", "_fallback_secondary_usd"], errors="ignore")
+
     panel["edu_spend_year"] = panel.get("edu_spend_prim_sec_year", pd.Series(pd.NA, index=panel.index))
     panel["edu_spend_tier"] = panel.get("edu_spend_prim_sec_tier", pd.Series("Missing", index=panel.index)).fillna("Missing")
 
@@ -449,21 +529,37 @@ def build_master_panel(raw_dir: str, cache_dir: str) -> pd.DataFrame:
     for col in ("edu_spend_total_tier", "edu_spend_prim_sec_tier"):
         if col not in panel:
             panel[col] = "Missing"
+    for col in ("edu_spend_primary_method", "edu_spend_secondary_method",
+                "edu_spend_prim_sec_method"):
+        if col not in panel:
+            panel[col] = "Missing"
     panel["spend_currency"] = "nominal USD"
-    panel["spend_basis"] = "current-price GDP; receipt uses primary + secondary only"
+    panel["spend_basis"] = panel["edu_spend_prim_sec_method"].map({
+        "level_share": "current-price GDP x same-year government level shares",
+        "per_student_x_enrollment": "current GDP per capita x same-year government spend per student x total pupils",
+    }).fillna("primary + secondary source unavailable")
 
     # Expose source years for every metric even when a value is unavailable.
     for metric in ["eys_hci", "gdp_usd", "gdp_pc_usd", "pop_total", "pop_0_14",
                    "rural_pop_pct", "edu_exp_pct_gdp", "edu_exp_prim_share_pct_edu",
                    "edu_exp_sec_share_pct_edu", "elec_nat", "elec_rural", "ptr_primary",
-                   "spend_pc_prim_pct_gdp_pc", "spend_pc_sec_pct_gdp_pc"]:
+                   "spend_pc_prim_pct_gdp_pc", "spend_pc_sec_pct_gdp_pc",
+        "enrol_prim_count", "enrol_sec_count"]:
         if f"{metric}_year" not in panel:
             panel[f"{metric}_year"] = pd.NA
+        if f"{metric}_tier" not in panel:
             panel[f"{metric}_tier"] = "Missing"
     for metric in ("lays", "gender", "oos_count"):
         if f"{metric}_year" not in panel:
             panel[f"{metric}_year"] = pd.NA
+        if f"{metric}_tier" not in panel:
             panel[f"{metric}_tier"] = "Missing"
+
+    for tier_col in [col for col in panel.columns if col.endswith("_tier") and col != "grid_tier"]:
+        panel[tier_col] = panel[tier_col].fillna("Missing")
+    for method_col in ("edu_spend_primary_method", "edu_spend_secondary_method",
+                       "edu_spend_prim_sec_method"):
+        panel[method_col] = panel[method_col].fillna("Missing")
 
     panel["ery_year"] = panel["lays_year"].where(panel["ery"].notna(), pd.NA)
     panel["ery_tier"] = panel["lays_tier"].where(panel["ery"].notna(), "Missing")
