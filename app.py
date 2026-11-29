@@ -27,7 +27,7 @@ from views.modality_view import render_modality_view
 
 ROOT = Path(__file__).resolve().parent
 TEAM_NAME = "Team 345"
-TEAM_MEMBERS: list[str] = ["Lawal Abdulmuiz", "Chidera Arinze", "Onabiyi Samson Ayomide"]  # e.g. ["Full Name 1", "Full Name 2", "Full Name 3"]
+TEAM_MEMBERS: list[str] = []  # e.g. ["Full Name 1", "Full Name 2", "Full Name 3"]
 DEFAULT_ISO3 = "CIV"  # demo country: complete, recent data
 SUGGESTED = ["CIV", "SEN", "RWA", "TCD", "NGA"]
 PEER_MIN_POPULATION = 1_000_000  # same filter as src/build_scored_panel.py (no micro-states as peers)
@@ -84,6 +84,14 @@ h1 {{font-size: 2.0rem !important; line-height: 1.2 !important;}}
 .ey-pill {{display: inline-block; padding: 2px 10px; border-radius: 12px; font-size: 0.78rem; font-weight: 600;
   margin: 2px 4px 2px 0; color: #fff;}}
 [data-testid="stMetricValue"] {{font-size: 1.9rem; font-weight: 800; color: {INK};}}
+/* Phones: columns stack, so give each card its own space */
+@media (max-width: 640px) {{
+  .ey-stat, .ey-howcard, .ey-option, .ey-fact {{height: auto; margin-bottom: 14px;}}
+  .ey-hero {{font-size: 1.9rem;}}
+  [data-testid="stButtonGroup"], [data-testid="stButtonGroup"] > div {{flex-wrap: wrap !important; overflow: visible !important;}}
+  [data-testid="stButtonGroup"] button {{flex: 1 1 30%;}}
+  h1 {{font-size: 1.55rem !important;}}
+}}
 [data-testid="stMetricLabel"] p {{font-size: 0.92rem;}}
 </style>
 """, unsafe_allow_html=True)
@@ -224,6 +232,24 @@ receipt = ghost_spend_receipt(row, ASSUMPTIONS)
 peers = match_peers(scored, iso3, min_population=PEER_MIN_POPULATION)
 page = st.session_state.page or HOME
 
+# Streamlit redraws the same browser page when you switch steps, so the browser keeps the old
+# scroll position. When the page changes, scroll back to the top like a normal website.
+if st.session_state.get("rendered_page") != page:
+    st.session_state.scroll_nonce = st.session_state.get("scroll_nonce", 0) + 1
+    st.html(f"""<script>/* scroll-top {st.session_state.scroll_nonce} */
+(() => {{
+  const go = () => {{
+    for (const sel of ['[data-testid="stMain"]', '[data-testid="stAppViewContainer"]', 'section.main']) {{
+      const el = document.querySelector(sel);
+      if (el) el.scrollTo({{top: 0, behavior: 'instant'}});
+    }}
+    window.scrollTo({{top: 0, behavior: 'instant'}});
+  }};
+  go(); setTimeout(go, 50); setTimeout(go, 250);
+}})();
+</script>""", unsafe_allow_javascript=True)
+    st.session_state.rendered_page = page
+
 
 def circular_for(row_: pd.Series) -> dict:
     stored = st.session_state.get("circular", {}).get(row_["iso3"])
@@ -268,7 +294,7 @@ def view_home():
     st.subheader("Start here")
     c1, c2 = st.columns([2, 1], vertical_alignment="bottom")
     with c1:
-        st.markdown(f"Selected country: **{NAME}**. Change it in the box at the top right, or try one of these:")
+        st.markdown(f"Selected country: **{NAME}**. Change it in the country box at the top, or try one of these:")
         chip_cols = st.columns(len(SUGGESTED))
         for col, code in zip(chip_cols, SUGGESTED):
             if code in NAMES:
