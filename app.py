@@ -30,6 +30,7 @@ TEAM_NAME = "Team 345"
 TEAM_MEMBERS: list[str] = []  # e.g. ["Full Name 1", "Full Name 2", "Full Name 3"]
 DEFAULT_ISO3 = "CIV"  # demo country: complete, recent data
 SUGGESTED = ["CIV", "SEN", "RWA", "TCD", "NGA"]
+PEER_MIN_POPULATION = 1_000_000  # same filter as src/build_scored_panel.py (no micro-states as peers)
 
 HOME = "Home"
 STEPS = ["1 · Waste", "2 · Peers", "3 · Materials", "4 · Plan"]
@@ -220,7 +221,7 @@ iso3 = st.session_state.iso3
 row = scored[scored.iso3 == iso3].iloc[0]
 NAME = NAMES[iso3]
 receipt = ghost_spend_receipt(row, ASSUMPTIONS)
-peers = match_peers(scored, iso3)
+peers = match_peers(scored, iso3, min_population=PEER_MIN_POPULATION)
 page = st.session_state.page or HOME
 
 
@@ -450,15 +451,23 @@ def view_materials():
         f"{num(elec)}% of rural homes have electricity" if ok(elec) else "electricity data is missing")
     tab, best = sc["naive_1to1_tablets"], sc["grid_matched"]
     pr = sc["status_quo_print"]
-    answer(f"In {NAME}, {elec_txt}. Giving every pupil a tablet would cost <b>{usd(tab['tco_usd'])}</b> and leave "
-           f"<b>{num(tab['ewaste_kg'] / 1000)} tonnes of e-waste</b> (100,000 pupils, 5 years). If {NAME} goes "
-           f"digital, shared devices that fit the grid cost <b>{usd(best['tco_usd'])}</b> with <b>"
-           f"{num(best['ewaste_kg'] / 1000)} tonnes</b>. Printed books stay the cheapest "
-           f"({usd(pr['tco_usd'])}), so devices only make sense where they clearly improve learning.")
+    lead = (f"In {NAME}, {elec_txt}. Giving every pupil a tablet would cost <b>{usd(tab['tco_usd'])}</b> and leave "
+            f"<b>{num(tab['ewaste_kg'] / 1000)} tonnes of e-waste</b> (100,000 pupils, 5 years). ")
+    if out["tier"] == 1:
+        paper_cut = 1 - best["paper_t"] / pr["paper_t"] if pr["paper_t"] else 0
+        cost_gap = best["tco_usd"] / pr["tco_usd"] - 1 if pr["tco_usd"] else 0
+        carbon = "slightly more" if best["co2e_t"] > pr["co2e_t"] else "less"
+        answer(lead + f"The option that fits the grid, <b>long-lasting books plus a shared solar hub</b>, costs "
+               f"<b>{usd(best['tco_usd'])}</b> (about {cost_gap:+.0%} vs printing every year), uses "
+               f"<b>{paper_cut:.0%} less paper</b> and adds offline digital lessons, with {carbon} carbon than printing.")
+    else:
+        answer(lead + f"If {NAME} goes digital, the option that fits the grid costs <b>{usd(best['tco_usd'])}</b> "
+               f"with <b>{num(best['ewaste_kg'] / 1000)} tonnes</b> of e-waste. Printed books stay the cheapest "
+               f"({usd(pr['tco_usd'])}), so devices only make sense where they clearly improve learning.")
 
     options = [("status_quo_print", "New textbooks every year", "Today", "neutral"),
                ("naive_1to1_tablets", "One tablet per pupil", "Avoid", "bad"),
-               ("grid_matched", f"Shared devices that fit {NAME}'s grid", "Best digital option", "")]
+               ("grid_matched", f"Matched to {NAME}'s grid", "Fits the grid" if out["tier"] == 1 else "Best digital option", "")]
     cols = st.columns(3)
     for col, (key, title, tag, cls) in zip(cols, options):
         s = sc[key]
