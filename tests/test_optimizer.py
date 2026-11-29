@@ -144,3 +144,25 @@ def test_real_panel_runs_for_every_country():
         if plan["status"] == "optimal":
             assert plan["spent_usd"] <= BUDGET + 1
     assert statuses["optimal"] > 150
+
+
+def test_split_differs_between_real_countries():
+    """The split must follow each country's needs, not fixed shares of the budget."""
+    scored = pd.read_parquet(ROOT / "data" / "processed" / "eduyield_scored.parquet")
+    splits = set()
+    for iso in ["CIV", "TCD", "RWA", "SEN", "BRA", "AGO"]:
+        row = scored[scored.iso3 == iso].iloc[0]
+        plan = optimize(row, BUDGET, (0.4, 0.4, 0.2), "base", coef=COEF)
+        assert plan["status"] == "optimal"
+        splits.add(tuple(round(plan["by_lever"][k] / 1e6, 1) for k in LEVERS))
+    assert len(splits) >= 4
+
+
+def test_infrastructure_needs_children_without_power():
+    """A country where every rural home has electricity should get little or no solar/device money."""
+    no_power = country(rural_pop_pct=60.0, elec_rural=5.0)
+    full_power = country(rural_pop_pct=60.0, elec_rural=100.0)
+    a = optimize(no_power, BUDGET, (0.0, 0.0, 1.0), "base", coef=COEF)
+    b = optimize(full_power, BUDGET, (0.0, 0.0, 1.0), "base", coef=COEF)
+    assert b["by_lever"][2] == pytest.approx(0, abs=1)
+    assert a["by_lever"][2] > b["by_lever"][2]

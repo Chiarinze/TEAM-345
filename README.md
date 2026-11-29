@@ -91,6 +91,6 @@ tests/                     pytest suite
 
 ## Team
 
-Team 345: `<add full names>` · 10Alytics Global Hackathon 2026
+Team 345: Lawal Abdulmuiz, Chidera Arinze, Onabiyi Samson Ayomide · 10Alytics Global Hackathon 2026
 
 Data: World Bank WDI and Human Capital Index (API v2), Our World in Data / UNESCO Institute for Statistics, UNICEF Nigeria, UBEC.

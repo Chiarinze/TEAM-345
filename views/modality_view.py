@@ -69,12 +69,12 @@ def render_modality_view(row, assumptions: dict) -> dict:
             text=[_fmt(m, out["scenarios"][s][m]) for s in out["scenarios"]], textposition="outside"))
         fig.update_layout(title=METRIC_LABELS[m], height=330, margin=dict(l=10, r=10, t=40, b=10),
                           showlegend=False, xaxis_tickangle=-30, yaxis_visible=False)
-        col.plotly_chart(fig, use_container_width=True)
+        col.plotly_chart(fig, width="stretch")
 
     table = pd.DataFrame(out["scenarios"]).T.rename(index=LABELS, columns=METRIC_LABELS)
     st.dataframe(table.style.format({METRIC_LABELS["tco_usd"]: "${:,.0f}", METRIC_LABELS["paper_t"]: "{:,.1f}",
                                      METRIC_LABELS["ewaste_kg"]: "{:,.0f}", METRIC_LABELS["co2e_t"]: "{:,.1f}"}),
-                 use_container_width=True)
+                 width="stretch")
 
     best = LABELS[out["ranking"][0]]
     st.markdown(f"**Ranking by {METRIC_LABELS[out['rank_by']].lower()}:** "
@@ -91,12 +91,12 @@ def render_modality_view(row, assumptions: dict) -> dict:
         sens_df = pd.DataFrame(out["sensitivity_table"])
         if not sens_df.empty:
             sens_df["ranking"] = sens_df["ranking"].apply(lambda r: " → ".join(LABELS[s] for s in r))
-        st.dataframe(sens_df, use_container_width=True, hide_index=True)
+        st.dataframe(sens_df, width="stretch", hide_index=True)
 
     with st.expander("Assumptions and sources"):
         a = pd.DataFrame([{"constant": k, **{f: v[f] for f in ("base", "low", "high", "unit", "source")}}
                           for k, v in assumptions.items()])
-        st.dataframe(a, use_container_width=True, hide_index=True)
+        st.dataframe(a, width="stretch", hide_index=True)
         st.caption("'team assumption' marks constants without a published source. "
                    "Costs are nominal USD to match the Ghost Spend receipt.")
     return out

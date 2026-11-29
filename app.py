@@ -27,7 +27,7 @@ from views.modality_view import render_modality_view
 
 ROOT = Path(__file__).resolve().parent
 TEAM_NAME = "Team 345"
-TEAM_MEMBERS: list[str] = []  # e.g. ["Full Name 1", "Full Name 2", "Full Name 3"]
+TEAM_MEMBERS: list[str] = ["Lawal Abdulmuiz", "Chidera Arinze", "Onabiyi Samson Ayomide"]  # e.g. ["Full Name 1", "Full Name 2", "Full Name 3"]
 DEFAULT_ISO3 = "CIV"  # demo country: complete, recent data
 SUGGESTED = ["CIV", "SEN", "RWA", "TCD", "NGA"]
 PEER_MIN_POPULATION = 1_000_000  # same filter as src/build_scored_panel.py (no micro-states as peers)
@@ -528,7 +528,11 @@ def view_plan():
     if eq.get("guardrail_active"):
         who = "girls" if eq["disadvantaged"] == "female" else "boys"
         why = f" {who.capitalize()} are falling behind in secondary school, so at least {floor}% protects them."
-    answer(f"Put {sentence}.{why}")
+    left_over = ""
+    if plan["spent_usd"] < budget_m * 1e6 - 1:
+        left_over = (f" Only {usd(plan['spent_usd'])} of the {usd(budget_m * 1e6)} can be used well: "
+                     f"{NAME} is small enough that these options reach every child before the budget runs out.")
+    answer(f"Put {sentence}.{why}{left_over}")
 
     left, right = st.columns([3, 2], gap="large")
     with left:
@@ -552,7 +556,10 @@ def view_plan():
                "Devices are never bought one per pupil, and solar/devices are only funded alongside teaching.")
 
     with st.expander("Why this plan? (details)"):
-        st.markdown(f"- Each option has three spending steps with falling returns, so the budget spreads instead of "
+        st.markdown(f"- How much each option can take depends on how big its problem is in {NAME}: children who drop out "
+                    f"(keeping children in school), rural children without electricity (solar hubs and devices) and "
+                    f"all children (teaching, sustainability lessons).\n"
+                    f"- Each option has three spending steps with falling returns, so the budget spreads instead of "
                     f"going all into one option.\n"
                     f"- Binding limits: {'; '.join(plan['binding']) or 'none'}.\n"
                     f"- Country adjustments: costs × {plan['context']['cost_multiplier']} (income), "

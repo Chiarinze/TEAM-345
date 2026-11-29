@@ -103,6 +103,13 @@ def _addressable_learners(row: Mapping, equity: Mapping) -> tuple[dict[int, floa
     notes: list[str] = []
     pop = _num(row, "pop_0_14")
     n = {1: pop, 2: pop, 4: pop}
+    # Lever 2 (solar hubs, shared devices) only serves children without power: rural children
+    # times the share of rural homes without electricity.
+    rural, elec = _num(row, "rural_pop_pct"), _num(row, "elec_rural")
+    if pop is not None and rural is not None and elec is not None:
+        n[2] = pop * rural / 100 * max(0.0, 100 - elec) / 100
+    elif pop is not None:
+        notes.append("Rural or electricity data missing, so the infrastructure lever is sized from all children.")
     cliff_f, cliff_m = _num(row, "cliff_f"), _num(row, "cliff_m")
     if equity.get("disadvantaged") == "female" and cliff_f is not None:
         cliff = cliff_f
@@ -175,25 +182,46 @@ def _adjusted_coefficients(coef_rows: Mapping[int, pd.Series], row: Mapping,
     return adj, context, notes
 
 
-def _caps(n: Mapping[int, float | None], adj: Mapping[int, dict],
-          budget: float) -> dict[tuple[int, int], float]:
-    """Tranche caps in USD: U[k,m] = s[m] * min(B, C[k] * N[k]).
+def _caps(n: Mapping[int, float | None], adj: Mapping[int, dict], budget: float,
+          floor_share: float = 0.0, rho: float = GUARDRAILS["bundling_ratio"]) -> dict[tuple[int, int], float]:
+    """Tranche caps in USD, sized by how big each lever's problem is in this country.
 
-    The spec writes U[k,m] = s[m] * C[k] * N[k]. At national scale C*N runs to billions, so a
-    USD 25M budget never leaves tranche 1 and the solver goes all-in on one lever: the
-    diminishing returns the spec wants never apply. Sizing tranches by the smaller of the
-    budget and the lever's full reach keeps diminishing returns at any budget while still
-    capping small countries by how many learners a lever can actually serve.
+    need[k] = C[k] * N[k]: what it would cost to reach every learner in lever k's target group
+    (all children for levers 1 and 4, children without power for lever 2, children who drop
+    out between primary and secondary for lever 3).
+
+    room[k] = min(need[k], B * need[k] / max(need)): the country's biggest problem may absorb
+    the whole budget; smaller problems get room in proportion. Tranches split each lever's
+    room as s = (0.40, 0.35, 0.25) with falling weights, so returns still diminish.
+
+    Why not the spec's U[k,m] = s[m] * C[k] * N[k]? At national scale C*N runs to billions,
+    so a USD 25M budget never leaves tranche 1 and the solver goes all-in on one lever.
+    Why not s[m] * min(B, C*N)? Then every large country gets the same split (the caps are
+    fixed shares of the budget). Need-proportional room fixes both.
+
+    When the equity guardrail is active, lever 3's room is raised (within its need) so the
+    floor can be met.
     """
-    caps = {}
+    need = {}
     for k in LEVERS:
-        unit = adj[k]["unit"]
-        reach = n.get(k)
-        reach_usd = float(unit) * float(reach) if unit is not None and reach is not None else 0.0
-        size = min(float(budget), reach_usd)
-        for m, share in enumerate(TRANCHE_SHARES, start=1):
-            caps[(k, m)] = share * size
-    return caps
+        unit, reach = adj[k]["unit"], n.get(k)
+        need[k] = float(unit) * float(reach) if unit is not None and reach is not None else 0.0
+    biggest = max(need.values())
+    room = {k: (min(need[k], budget * need[k] / biggest) if biggest > 0 else 0.0) for k in LEVERS}
+    if floor_share > 0:
+        room[3] = max(room[3], min(need[3], floor_share * budget))
+    # Make sure the budget can actually be placed: lever 2 can only use rho x lever 1's room
+    # (bundling rule), so if the usable room is short, grow every lever in proportion (never
+    # beyond its need) until it fits.
+    for _ in range(20):
+        usable = room[1] + room[3] + room[4] + min(room[2], rho * room[1])
+        if usable >= budget - 1.0 or usable <= 0:
+            break
+        grown = {k: min(need[k], room[k] * budget / usable) for k in LEVERS}
+        if all(abs(grown[k] - room[k]) < 1.0 for k in LEVERS):
+            break
+        room = grown
+    return {(k, m): share * room[k] for k in LEVERS for m, share in enumerate(TRANCHE_SHARES, start=1)}
 
 
 def _value_per_usd(adj: Mapping[int, dict], weights: tuple[float, float, float]) -> dict[int, float]:
@@ -237,7 +265,8 @@ def check_feasibility(row: Mapping, budget_usd: float, weights: Sequence[float],
     equity = _equity(row, guardrails)
     n, _ = _addressable_learners(row, equity)
     adj, _, _ = _adjusted_coefficients(rows, row, equity)
-    caps = _caps(n, adj, float(budget_usd))
+    floor_share = float(guardrails["equity_floor_share"]) if equity["guardrail_active"] else 0.0
+    caps = _caps(n, adj, float(budget_usd), floor_share, float(guardrails["bundling_ratio"]))
     if equity["guardrail_active"]:
         floor_share = float(guardrails["equity_floor_share"])
         lever3_room = sum(caps[(3, m)] for m in (1, 2, 3))
@@ -340,7 +369,8 @@ def optimize(row: Mapping, budget_usd: float, weights: Sequence[float] = (0.4, 0
     n, notes = _addressable_learners(row, equity)
     adj, context, ctx_notes = _adjusted_coefficients(rows, row, equity)
     notes = notes + ctx_notes
-    caps = _caps(n, adj, budget)
+    floor_share = float(guardrails["equity_floor_share"]) if equity["guardrail_active"] else 0.0
+    caps = _caps(n, adj, budget, floor_share, float(guardrails["bundling_ratio"]))
     value = _value_per_usd(adj, weights)
     tw = {(k, m): float(rows[k][f"w{m}"]) for k in LEVERS for m in (1, 2, 3)}
     rho = float(guardrails["bundling_ratio"])
