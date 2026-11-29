@@ -1,0 +1,35 @@
+name,base,low,high,unit,source
+tier1_max_rural_elec_pct,40,40,40,% rural population with electricity,Spec v2 section 6.3 policy threshold (rural electricity is a proxy for school power)
+tier2_max_rural_elec_pct,75,75,75,% rural population with electricity,Spec v2 section 6.3 policy threshold (rural electricity is a proxy for school power)
+books_per_learner,4,3,6,books per learner per year,team assumption (core subjects: literacy; numeracy; science; social studies)
+book_mass_kg,0.35,0.25,0.5,kg per textbook,team assumption
+textbook_unit_cost_usd,4,2,15,nominal USD per book,"team assumption anchored on Fredriksen et al. (2015) Getting Textbooks to Every Child in Sub-Saharan Africa, World Bank: unit costs up to USD 15 in some countries https://openknowledge.worldbank.org/bitstreams/8f7c2f2e-f374-4f4d-bc89-60b6d6c604c0/download"
+durable_book_cost_multiplier,1.5,1.2,2,x standard book cost,team assumption (sewn binding and laminated covers for multi-cohort use)
+durable_book_mass_multiplier,1.2,1.1,1.4,x standard book mass,team assumption
+print_rotation_status_quo_years,1,1,1,years per print run,Spec v2 section 6.3 (status-quo annual single-use print)
+print_rotation_durable_years,4.5,4,5,years per print run,Spec v2 section 6.3 placeholder carried from v1 (4 to 5 year rotation)
+print_rotation_reusable_years,3,2,4,years per print run,team assumption (tier 2 reusable print and slate kits)
+paper_factor_kgco2e_per_kg,1.339,0.91,1.339,kg CO2e per kg paper,"UK DESNZ/Defra GHG conversion factors 2024, paper (primary material production) 1339 kg CO2e/t; 2023 factor 910 kg CO2e/t used as low https://www.climatiq.io/data/emission-factor/f281cc2a-6579-49d4-85d5-74dc167da42e"
+tablet_cost_usd,150,100,250,nominal USD per device,team assumption (low-cost education tablet)
+tablet_mass_kg,0.5,0.45,0.6,kg per device,team assumption (10-inch consumer tablet)
+tablet_lifespan_low_grid_years,1.75,1.5,2,years,Spec v2 section 6.3 placeholder carried from v1 (18 to 24 months in low-grid settings)
+tablet_embodied_kgco2e,70,68,100,kg CO2e per device (life cycle),"Apple iPad 8th gen Product Environmental Report (70 kg) https://apple.com/environment/pdf/products/ipad/iPad_PER_sept2020.pdf; Amazon Fire HD 10 fact sheet (68 kg) https://sustainability.aboutamazon.com/devices_fact_sheet_fire_hd_10.pdf; Ericsson representative tablet (100 kg) https://www.ericsson.com/4a8549/assets/local/reports-papers/research-papers/embodied-carbon-emissions-from-user-devices.pdf"
+rugged_device_cost_usd,350,250,500,nominal USD per device,team assumption (ruggedized classroom tablet)
+rugged_device_mass_kg,1.32,1,1.7,kg per device,"Dell Pro Rugged 12 Tablet PCF datasheet (1.32 kg) https://www.delltechnologies.com/asset/ko-kr/products/tablets/technical-support/dell-pro-rugged-12-tablet-ra02260-pcf-datasheet.pdf; Getac K120 (1.7 kg) https://www.getac.com/content/dam/getac/all-sites-img/Product%20Carbon%20Footprint%20Report-%20K120.pdf"
+rugged_device_lifespan_years,3,2,4,years,"Getac F110/K120 PCF reports assume 3-year lifetime; Dell Pro Rugged 12 assumes 2 years https://getac.com/content/dam/getac/all-sites-img/F110-Product-Carbon-Footprint-Report.pdf"
+rugged_embodied_kgco2e,200,92,210,kg CO2e per device (life cycle),"Getac F110 (210 kg) and K120 (204 kg) PCF reports; Dell Pro Rugged 10 mean 92 kg https://www.delltechnologies.com/asset/ko-kr/products/tablets/technical-support/dell-pro-rugged-10-tablet-ra00260-pcf-datasheet.pdf"
+device_energy_kwh_per_year,14.3,8,20,kWh per device per year,Dell Pro Rugged 12 Tablet PCF datasheet yearly typical energy consumption 14.3 kWh (applied to all devices)
+grid_factor_kgco2e_per_kwh,0.481,0.436,0.6,kg CO2e per kWh,"Ember: global power sector average 481 gCO2/kWh in 2023 (via Statista) https://statista.com/statistics/943137/global-emissions-intensity-power-sector-by-country; 2022 record low 436 g https://ember-energy.org/latest-insights/global-electricity-review-2023/electricity-transition-in-2022"
+electricity_price_usd_per_kwh,0.15,0.08,0.3,nominal USD per kWh,team assumption
+device_repair_rate_per_year,0.1,0.05,0.2,share of device cost per year,team assumption
+device_eol_cost_usd,3,1,6,nominal USD per retired device,team assumption (collection and e-waste handling)
+learners_per_shared_device,3,2,4,learners per device,Spec v2 section 6.3 placeholder carried from v1 (about 3 learners per shared device)
+learners_per_solar_hub,40,30,60,learners per hub,Spec v2 section 6.3 placeholder carried from v1 (one solar hub per 40 students)
+solar_hub_cost_usd,1500,800,3000,nominal USD per hub,team assumption (panel; battery; offline content server)
+solar_hub_mass_kg,25,15,40,kg per hub,team assumption
+solar_hub_embodied_kgco2e,400,250,700,kg CO2e per hub,team assumption
+solar_hub_lifespan_years,5,4,8,years,team assumption
+slate_kit_cost_usd_per_learner,2,1,4,nominal USD per learner per rotation,team assumption (tier 2 reusable slates and kits)
+refurbished_lifespan_years,4,3,5,years,team assumption (tier 3 devices refurbished at mid-life)
+refurb_cost_share,0.25,0.15,0.4,share of device cost per refurbishment,team assumption
+takeback_recovery_rate,0.8,0.6,0.9,share of retired devices refurbished or recycled,team assumption (tier 3 take-back SLA)
