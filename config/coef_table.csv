@@ -1,0 +1,13 @@
+lever,lever_name,scenario,retention_per_usd_m,lays_per_usd_m,co2e_per_usd_m,w1,w2,w3,unit_cost_basis,evidence_tier,source_note
+1,Structured pedagogy with circular materials,conservative,800,5500,90,1.00,0.70,0.40,$25/learner durable print + guides,GEEAP-anchored,GEEAP (2023) Great Buy lower bound; piper et al. (2018) structured pedagogy scale-up
+1,Structured pedagogy with circular materials,base,1200,8500,140,1.00,0.70,0.40,$18/learner durable print + guides,GEEAP-anchored,GEEAP (2023) Cost-effectiveness review: ~0.85 LAYS gained per $100 spent + circular print savings
+1,Structured pedagogy with circular materials,optimistic,1800,12000,200,1.00,0.70,0.40,$12/learner high-volume printing,GEEAP-anchored,GEEAP (2023) upper bound with high adherence teacher coaching
+2,Grid-matched learning infrastructure,conservative,350,1500,350,1.00,0.70,0.40,$140/learner solar hub hardware,GEEAP-adjacent,Bundle with Lever 1; lower bound infrastructure utility in low-grid settings
+2,Grid-matched learning infrastructure,base,600,2500,550,1.00,0.70,0.40,$95/learner solar hub + rugged kits,GEEAP-adjacent,Bundle with Lever 1; solar micro-hub offline cache avoiding recurring diesel/grid emissions
+2,Grid-matched learning infrastructure,optimistic,950,4000,750,1.00,0.70,0.40,$70/learner amortized over 5 yrs,GEEAP-adjacent,Bundle with Lever 1; full hardware take-back refurbishment cycle
+3,Transition and retention bridges,conservative,4200,3100,20,1.00,0.70,0.40,$90/transitioning learner/year,GEEAP-anchored,GEEAP (2023) Good Buy: secondary school stipends/travel reduction lower bound
+3,Transition and retention bridges,base,6500,4800,35,1.00,0.70,0.40,$65/transitioning learner/year,GEEAP-anchored,GEEAP (2023) Smart Buys: targeted cash/in-kind support for vulnerable transition cohorts
+3,Transition and retention bridges,optimistic,9200,6800,50,1.00,0.70,0.40,$45/transitioning learner/year,GEEAP-anchored,GEEAP (2023) high-efficiency community mentorship and school safety corridors
+4,Targeted SDG-12 sustainability curriculum,conservative,150,750,220,1.00,0.70,0.40,$15/learner curriculum materials,assumption,Team assumption: conservative behavioural waste avoidance
+4,Targeted SDG-12 sustainability curriculum,base,350,1400,420,1.00,0.70,0.40,$10/learner curriculum integration,assumption,Team assumption: circular economy modules + school paper sorting stewardship
+4,Targeted SDG-12 sustainability curriculum,optimistic,600,2200,650,1.00,0.70,0.40,$7/learner at national scale,assumption,Team assumption: community-wide e-waste and paper recovery partnerships
