@@ -8,5 +8,4 @@ htmlcov/
 .venv
 env/
 venv/
-data/processed/
 .DS_Store
