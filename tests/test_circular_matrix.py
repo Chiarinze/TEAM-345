@@ -46,9 +46,9 @@ def test_output_shape_matches_spec():
 
 
 def test_status_quo_paper_matches_hand_calculation():
-    # 100,000 learners x 4 books x 0.35 kg x 5 annual runs = 700 t
+    # 100,000 learners x 4 books x 0.30 kg x 5 annual runs = 600 t
     s = scenario_lifecycle("status_quo_print", 100_000, 1, A, 5)
-    assert s["paper_t"] == pytest.approx(700.0)
+    assert s["paper_t"] == pytest.approx(600.0)
     assert s["ewaste_kg"] == 0
 
 

@@ -68,7 +68,7 @@ def main() -> None:
     ensure_world_bank_inputs()
     PROCESSED.mkdir(parents=True, exist_ok=True)
     master = build_master_panel(str(RAW), str(PROCESSED))
-    scored = score_countries(master)
+    scored = score_countries(master, min_population=1_000_000)
     scored.to_parquet(PROCESSED / "eduyield_scored.parquet", index=False)
     scored.to_csv(PROCESSED / "eduyield_scored.csv", index=False)
     report = write_coverage_report(master, scored)

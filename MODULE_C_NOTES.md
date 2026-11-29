@@ -33,12 +33,15 @@ Module A can call `footprint_baseline(row, assumptions)` for the receipt's footp
 
 ## Results to know before the pitch (100,000 learners, 5 years, base constants)
 
-| Scenario (tier 1, e.g. Chad, Nigeria) | Cost | Paper (t) | E-waste (kg) | CO2e (t) |
-| --- | --- | --- | --- | --- |
-| Status-quo annual print | $8.0M | 700 | 0 | 937 |
-| Naive 1-to-1 tablets | $52.3M | 0 | 142,857 | 23,439 |
-| Grid-matched (durable print + solar hubs) | $8.3M | 187 | 62,500 | 1,250 |
+Updated 29 Nov evening: 6 of the most influential constants now have published sources (textbook cost, books per learner, book mass, tablet cost, solar hub cost, solar hub carbon). 14 team assumptions remain; none of them changes the headline below.
 
-- Naive tablets are worst on cost, e-waste and CO2e in every tier.
-- In tier 1, grid-matched cuts paper by 73% and adds offline digital access for about the cost of annual print. Its CO2e is slightly above print because of the solar hubs' embodied carbon, and the ranking flips if hub embodied carbon is at its low end (250 kg) or all constants rise 15%. Say this honestly: the point is "don't buy 1-to-1 tablets in low-grid countries", not "grid-matched beats paper on carbon".
-- The 20 team-assumption constants should be sourced or reviewed if time allows; hub cost, mass and embodied carbon matter most.
+| Scenario (tier 1, e.g. Nigeria, Chad) | Cost | Paper (t) | E-waste (kg) | CO2e (t) |
+| --- | --- | --- | --- | --- |
+| Status-quo annual print | $8.0M | 600 | 0 | 803 |
+| Naive 1-to-1 tablets | $52.3M | 0 | 142,857 | 23,439 |
+| Grid-matched (durable print + solar hubs) | $8.3M | 160 | 62,500 | 964 |
+
+- Naive tablets cost 6.5x print and emit 29x the CO2e. They are the worst option on cost, e-waste and carbon in every tier.
+- Tier 1 grid-matched: same cost as print (+4%), 73% less paper, adds offline digital access; CO2e is 20% above print.
+- That carbon ranking is close: grid-matched beats print if learners use more or heavier books (high end of the sourced ranges) or a hub serves 60 learners. Pitch line: "don't buy 1-to-1 tablets in low-grid countries; grid-matched gives digital access at print's cost and near print's carbon."
+- Tiers 2 and 3: devices cost $30-32M per 100k learners, still well under naive tablets ($52M).

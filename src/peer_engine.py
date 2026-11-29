@@ -62,8 +62,17 @@ def _distance(target: pd.Series, candidates: pd.DataFrame,
     return result
 
 
-def match_peers(scored: pd.DataFrame, iso3: str, k: int = 3) -> dict:
-    """Return up to k nearest same-income Positive Deviants."""
+def match_peers(scored: pd.DataFrame, iso3: str, k: int = 3,
+                min_population: float | None = None) -> dict:
+    """Return up to k nearest same-income Positive Deviants.
+
+    Parameters
+    ----------
+    min_population : float or None
+        When set, exclude peer candidates whose ``pop_total`` is below this
+        threshold.  Useful for filtering out micro-states that are not
+        meaningful comparators for large countries.
+    """
     if k < 1:
         raise ValueError("k must be at least 1")
     if "iso3" not in scored or "deviant_status" not in scored:
@@ -83,6 +92,8 @@ def match_peers(scored: pd.DataFrame, iso3: str, k: int = 3) -> dict:
         base = base[base["income_group"].eq(income_group)]
     else:
         base = base.iloc[0:0]
+    if min_population is not None and "pop_total" in base.columns:
+        base = base[base["pop_total"].fillna(0) >= min_population]
 
     peers = base.iloc[0:0].copy()
     selected_band = 0.5
@@ -115,8 +126,17 @@ def match_peers(scored: pd.DataFrame, iso3: str, k: int = 3) -> dict:
 
 
 def score_countries(master: pd.DataFrame, use_spend: bool = False,
-                    min_resid_sd: float = 0.5) -> pd.DataFrame:
-    """Fit a monotone wealth baseline with leave-one-out residuals and peers."""
+                    min_resid_sd: float = 0.5,
+                    min_population: float | None = None) -> pd.DataFrame:
+    """Fit a monotone wealth baseline with leave-one-out residuals and peers.
+
+    Parameters
+    ----------
+    min_population : float or None
+        Forwarded to ``match_peers``.  When set, peer candidates with
+        ``pop_total`` below this value are excluded so micro-states do not
+        appear as comparators for populous countries.
+    """
     required = {"iso3", "ery", "income_group"}
     missing = required - set(master.columns)
     if missing:
@@ -208,7 +228,7 @@ def score_countries(master: pd.DataFrame, use_spend: bool = False,
         if pd.isna(row["ery"]):
             continue
         iso3 = row["iso3"]
-        match = match_peers(scored, iso3, k=3)
+        match = match_peers(scored, iso3, k=3, min_population=min_population)
         peers = match["peers"]
         peer_medians[idx] = match["ery_peer_median"]
         band_widened_map[idx] = match["band_widened"]
