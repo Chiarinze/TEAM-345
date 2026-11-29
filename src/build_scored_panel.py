@@ -17,16 +17,22 @@ def ensure_world_bank_inputs() -> None:
     """Fetch/cache WB inputs when missing or lacking newly required series."""
     indicator_path = RAW / "wb_indicators.csv"
     metadata_path = RAW / "wb_country_metadata.csv"
-    refresh = not indicator_path.exists() or not metadata_path.exists()
-    if not refresh:
-        existing = set(pd.read_csv(indicator_path, usecols=["indicator_code"])
-                       ["indicator_code"].dropna().astype(str))
-        refresh = not REQUIRED_WB_CODES.issubset(existing)
-    if refresh:
-        from fetch_wb import fetch_all_indicators, fetch_country_metadata
+    if not metadata_path.exists():
+        from fetch_wb import fetch_country_metadata
         RAW.mkdir(parents=True, exist_ok=True)
         fetch_country_metadata()
+    if not indicator_path.exists():
+        from fetch_wb import fetch_all_indicators
+        RAW.mkdir(parents=True, exist_ok=True)
         fetch_all_indicators()
+        return
+    existing = set(pd.read_csv(indicator_path, usecols=["indicator_code"])
+                   ["indicator_code"].dropna().astype(str))
+    missing_codes = REQUIRED_WB_CODES - existing
+    if missing_codes:
+        from fetch_wb import fetch_all_indicators
+        RAW.mkdir(parents=True, exist_ok=True)
+        fetch_all_indicators(codes=sorted(missing_codes))
 
 
 def write_coverage_report(master: pd.DataFrame, scored: pd.DataFrame) -> pd.DataFrame:

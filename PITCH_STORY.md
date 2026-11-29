@@ -15,7 +15,7 @@ EduYield turns a country's learning shortfall into a transparent budget signal, 
 
 ## Current Panel Snapshot (29 Nov 2026)
 
-These figures were rebuilt from the current normalized source files using `src/build_master_panel.py` and `src/peer_engine.py`. The panel contains **217 World Bank-listed sovereigns** after aggregate filtering; **172 have a valid same-year LAYS/HCI ERY**. Direct primary-plus-secondary spending is available for **16 countries (7.4%)** in the current World Bank cache. The per-student × enrollment fallback is implemented, but the current cache is missing the two pupil-count indicators; `python src/build_scored_panel.py` will refresh the World Bank cache before the next build. Until that fetch succeeds, treat 16 as the current direct-source coverage count.
+These figures were rebuilt from the refreshed World Bank cache and normalized OWID inputs using `src/build_scored_panel.py`. The panel contains **217 World Bank-listed sovereigns** after aggregate filtering; **172 have a valid same-year LAYS/HCI ERY**. Primary-plus-secondary eligible spending is available for **153 countries (70.5%)**: 140 from same-year level shares and 13 from the labeled per-student × same-year enrollment estimate. The remaining 64 countries have no complete eligible-spending bundle in the current indicators; Nigeria is among them. Two API requests initially timed out or hit a rate limit; both were retried successfully before this snapshot was built.
 
 ### Slide 1: Learning and access context
 
@@ -25,14 +25,14 @@ These figures were rebuilt from the current normalized source files using `src/b
 
 ### Slide 2: Chad (TCD), learning and peers
 
-Chad is a good learning/peer story, but **not a complete spending receipt** with the current inputs: its primary-plus-secondary spending split is missing.
+Chad is a good learning/peer story, and now has a complete but historical primary-plus-secondary receipt.
 
 - LAYS 2.83 in 2020; HCI expected years 5.31 in 2020; ERY 0.5330 and leakage 46.70%.
 - Out-of-school count 2,513,503 (2019); burden 29.57% of ages 0–14. Primary pupil-teacher ratio 56.9 (2019).
 - Gender inputs are from 2016: female primary 64.07% to secondary 12.29% (cliff 51.79 pp); male primary 82.20% to secondary 25.38% (cliff 56.82 pp). Secondary GPI 0.4841; female disadvantaged.
 - Rural electricity proxy 1.3% (2021), grid tier 1. GDP per capita $946.36 nominal (2021). Both years are shown because the panel aligns metrics independently.
 - Same-income Positive Deviants from leave-one-out residuals: Uganda (ERY 0.6355, residual +0.0740, distance 0.0469), Sudan (0.6074, +0.0485, 0.1917), Burkina Faso (0.6458, +0.0800, 0.2888). Peer median ERY 0.6355; peer band stays at ±0.5.
-- All-level education spend is about $340.2M nominal in 2021, but there is no valid same-year primary-plus-secondary split; the receipt correctly leaves eligible spending and Ghost Spend amounts unavailable.
+- All-level education spend is about $340.2M nominal in 2021. Eligible primary-plus-secondary spend is $183.97M nominal from 2012; against ERY from 2020, the receipt flags an eight-year gap and low spending confidence. Historical/contextual total Ghost Spend is $85.92M; peer-avoidable is $18.85M; estimated transition-gap exposure is $42.40M. These are dated illustrative amounts, not a current budget or observed lost spend.
 
 ### Slide 3: Bhutan (BTN), historical receipt illustration
 
@@ -56,4 +56,4 @@ The numeric rows in `config/coef_table.csv` are provisional team assumptions for
 
 ## Rebuild and provenance
 
-Run `python src/build_scored_panel.py` from the repo root. It refreshes the World Bank cache when indicators are absent, builds the panel and score table, and writes a coverage report to ignored `data/processed/coverage_report.csv`. Recheck this snapshot after refresh; the statistics above describe the current local cache and may change when the pupil-count series are fetched.
+Run `python src/build_scored_panel.py` from the repo root. It fetches missing World Bank indicators, builds the panel and score table, and writes a coverage report to ignored `data/processed/coverage_report.csv`. Recheck this snapshot after future data refreshes; API availability and source revisions can change coverage and values.

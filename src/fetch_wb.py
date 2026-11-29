@@ -7,6 +7,7 @@ Pulls required indicators for 2010-2022 from World Bank API v2, saves:
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 import time
 import requests
@@ -72,60 +73,82 @@ def fetch_country_metadata() -> pd.DataFrame:
     return df
 
 
-def fetch_indicator(code: str, date_range: str = "2010:2022") -> list[dict]:
-    """Fetch all country observations for a single indicator across date range."""
-    url = f"https://api.worldbank.org/v2/country/all/indicator/{code}?date={date_range}&format=json&per_page=1000"
+def fetch_indicator(code: str, date_range: str = "2010:2022", *,
+                    per_page: int = 500, max_retries: int = 5) -> list[dict]:
+    """Fetch every page, retrying transient API failures instead of returning partial data."""
+    url = f"https://api.worldbank.org/v2/country/all/indicator/{code}"
     records = []
     page = 1
     total_pages = 1
 
     while page <= total_pages:
-        page_url = f"{url}&page={page}"
-        try:
-            resp = requests.get(page_url, timeout=30)
-            if resp.status_code != 200:
-                logger.warning("Failed status %d for %s page %d", resp.status_code, code, page)
+        params = {"date": date_range, "format": "json", "per_page": per_page, "page": page}
+        payload = None
+        for attempt in range(max_retries):
+            try:
+                resp = requests.get(url, params=params, timeout=(10, 60))
+                if resp.status_code == 429 or resp.status_code >= 500:
+                    raise requests.HTTPError(f"transient HTTP {resp.status_code}", response=resp)
+                resp.raise_for_status()
+                payload = resp.json()
                 break
-            payload = resp.json()
-            if len(payload) < 2 or not payload[1]:
-                break
+            except (requests.RequestException, ValueError) as exc:
+                status = getattr(getattr(exc, "response", None), "status_code", None)
+                if status is not None and 400 <= status < 500 and status != 429:
+                    raise RuntimeError(f"World Bank rejected {code} page {page} (HTTP {status})") from exc
+                if attempt + 1 == max_retries:
+                    raise RuntimeError(
+                        f"Unable to fetch {code} page {page} after {max_retries} attempts"
+                    ) from exc
+                delay = min(2 ** attempt, 30)
+                logger.warning("Retrying %s page %d in %ds (%s)", code, page, delay, exc)
+                time.sleep(delay)
 
-            total_pages = payload[0].get("pages", 1)
-            for row in payload[1]:
-                val = row.get("value")
-                if val is not None:
-                    iso3 = row.get("countryiso3code")
-                    year = row.get("date")
-                    if iso3 and len(iso3) == 3 and year:
-                        records.append({
-                            "iso3": iso3.upper(),
-                            "indicator_code": code,
-                            "year": int(year),
-                            "value": float(val),
-                        })
-            page += 1
-            time.sleep(0.1)
-        except Exception as exc:
-            logger.warning("Error fetching %s page %d: %s", code, page, exc)
-            break
+        if not isinstance(payload, list) or not payload or not isinstance(payload[0], dict):
+            raise RuntimeError(f"Unexpected World Bank response for {code} page {page}")
+        page_data = payload[1] if len(payload) > 1 else None
+        total_pages = int(payload[0].get("pages") or 1)
+        for row in page_data or []:
+            val = row.get("value")
+            if val is not None:
+                iso3 = row.get("countryiso3code")
+                year = row.get("date")
+                if iso3 and len(iso3) == 3 and year:
+                    records.append({
+                        "iso3": iso3.upper(), "indicator_code": code,
+                        "year": int(year), "value": float(val),
+                    })
+        page += 1
+        time.sleep(0.1)
 
     logger.info("Fetched %d non-null records for indicator %s", len(records), code)
     return records
 
 
-def fetch_all_indicators() -> pd.DataFrame:
-    """Fetch and concatenate all indicators into wb_indicators.csv."""
+def fetch_all_indicators(codes: list[str] | None = None) -> pd.DataFrame:
+    """Fetch selected indicators and atomically merge them into the existing cache."""
+    selected = list(INDICATORS) if codes is None else list(dict.fromkeys(codes))
+    unknown = set(selected) - set(INDICATORS)
+    if unknown:
+        raise ValueError(f"Unknown World Bank indicator codes: {sorted(unknown)}")
     all_records = []
-    for code, label in INDICATORS.items():
+    for code in selected:
+        label = INDICATORS[code]
         logger.info("Pulling %s (%s)...", code, label)
         records = fetch_indicator(code)
         all_records.extend(records)
 
-    df = pd.DataFrame(all_records)
     output_path = RAW_DIR / "wb_indicators.csv"
-    df.to_csv(output_path, index=False)
-    logger.info("Saved %d total indicator records to %s", len(df), output_path)
-    return df
+    fetched = pd.DataFrame(all_records, columns=["iso3", "indicator_code", "year", "value"])
+    existing = pd.read_csv(output_path) if output_path.exists() else pd.DataFrame(columns=fetched.columns)
+    existing = existing[~existing["indicator_code"].isin(selected)]
+    merged = pd.concat([existing, fetched], ignore_index=True)
+    merged = merged.drop_duplicates(["iso3", "indicator_code", "year"], keep="last")
+    temporary_path = output_path.with_suffix(".csv.tmp")
+    merged.to_csv(temporary_path, index=False)
+    os.replace(temporary_path, output_path)
+    logger.info("Saved %d total indicator records to %s", len(merged), output_path)
+    return merged
 
 
 if __name__ == "__main__":
