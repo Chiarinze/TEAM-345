@@ -21,6 +21,7 @@ import streamlit as st
 from src.brief_exporter import brief_markdown
 from src.circular_matrix import lifecycle_comparison, load_assumptions
 from src.ghost_spend import ghost_spend_receipt
+from src.nigeria_estimate import attendance, load_national, nigeria_row, spending_estimate
 from src.optimizer import GUARDRAILS, LEVER_NAMES, load_coef_table, optimize
 from src.peer_engine import match_peers, peer_scorecard
 from views.modality_view import render_modality_view
@@ -228,7 +229,16 @@ st.divider()
 iso3 = st.session_state.iso3
 row = scored[scored.iso3 == iso3].iloc[0]
 NAME = NAMES[iso3]
+receipt_high = None
+if iso3 == "NGA":
+    # International data can't price Nigeria; fill the missing inputs from sourced national figures
+    # (config/nigeria_national.csv) and run the same receipt. Lower bound everywhere, upper bound shown alongside.
+    row_high = nigeria_row(row, "high")
+    row = nigeria_row(row, "low")
+    receipt_high = ghost_spend_receipt(row_high, ASSUMPTIONS)
 receipt = ghost_spend_receipt(row, ASSUMPTIONS)
+if iso3 == "NGA":
+    receipt["spend_scope"] = "primary + secondary, national-source estimate (lower bound)"
 peers = match_peers(scored, iso3, min_population=PEER_MIN_POPULATION)
 page = st.session_state.page or HOME
 
@@ -330,24 +340,35 @@ def view_waste():
         return
 
     spend, total, avoid = r["spend_usd"], r["ghost_spend_total_usd"], r.get("ghost_spend_avoidable_usd")
-    rng = f"between <b>{usd(avoid)}</b> and <b>{usd(total)}</b>" if ok(avoid) else f"up to <b>{usd(total)}</b>"
-    answer(f"{NAME} spent <b>{usd(spend)}</b> on primary and secondary schools ({yr(r.get('spend_year'))}). "
-           f"Children got <b>{pct(r['ery'])}</b> of the learning those school years could deliver, so {rng} "
-           "a year did not turn into learning.")
+    rh = receipt_high
+    if rh:
+        st.markdown(pill("🇳🇬 Estimate from Nigerian sources: NGF 2024, UBEC 2022, MICS 2021", GREEN),
+                    unsafe_allow_html=True)
+        answer(f"States and the federal government spent an estimated <b>{usd(spend)}–{usd(rh['spend_usd'])}</b> on "
+               f"primary and secondary schools in {yr(r.get('spend_year'))}. Children got <b>{pct(r['ery'])}</b> of "
+               f"the learning those school years could deliver, so at least <b>{usd(avoid)}–"
+               f"{usd(rh['ghost_spend_avoidable_usd'])}</b> a year did not turn into learning compared with similar "
+               f"countries, and <b>{usd(total)}–{usd(rh['ghost_spend_total_usd'])}</b> compared with the world's best.")
+    else:
+        rng = f"between <b>{usd(avoid)}</b> and <b>{usd(total)}</b>" if ok(avoid) else f"up to <b>{usd(total)}</b>"
+        answer(f"{NAME} spent <b>{usd(spend)}</b> on primary and secondary schools ({yr(r.get('spend_year'))}). "
+               f"Children got <b>{pct(r['ery'])}</b> of the learning those school years could deliver, so {rng} "
+               "a year did not turn into learning.")
 
     k1, k2, k3 = st.columns(3)
     with k1.container(border=True):
-        st.metric("Avoidable waste", usd(avoid),
+        st.metric("Avoidable waste", usd(avoid) + (f"–{usd(rh['ghost_spend_avoidable_usd'])}" if rh else ""),
                   help="The gap to similar-income countries that already learn more (Step 2). This is the part "
                        "that is realistically fixable.")
         st.caption("Gap to similar countries that do better")
     with k2.container(border=True):
-        st.metric("Total learning shortfall", usd(total),
+        st.metric("Total learning shortfall", usd(total) + (f"–{usd(rh['ghost_spend_total_usd'])}" if rh else ""),
                   help="Spending × (1 − learning yield). Measured against the 625-point international test "
                        "benchmark, so even strong systems never reach zero.")
         st.caption("Against the world's best systems")
     with k3.container(border=True):
-        st.metric("At risk from drop-outs", usd(r.get("spend_lost_to_dropouts_est_usd")),
+        st.metric("At risk from drop-outs", usd(r.get("spend_lost_to_dropouts_est_usd"))
+                  + (f"–{usd(rh['spend_lost_to_dropouts_est_usd'])}" if rh else ""),
                   help="Secondary-school spending exposed to the gap between primary and secondary enrolment. "
                        "An estimate from enrolment rates, not observed lost spending.")
         st.caption("Secondary money exposed to children leaving")
@@ -363,19 +384,25 @@ def view_waste():
                     hovertemplate=f"{label}<extra></extra>")
     fig.update_layout(barmode="stack", height=150, showlegend=True, margin=dict(l=0, r=0, t=30, b=0),
                       legend=dict(orientation="h", y=-0.15, x=0, font=dict(size=13), traceorder="normal"),
-                      title=dict(text=f"Where {NAME}'s {usd(spend)} went", font=dict(size=14)),
+                      title=dict(text=f"Where {NAME}'s {usd(spend)} went" + (" (lower estimate)" if rh else ""),
+                                 font=dict(size=14)),
                       xaxis=dict(visible=False), yaxis=dict(visible=False), uniformtext=dict(minsize=10, mode="hide"))
     st.plotly_chart(fig, width="stretch", config={"displayModeBar": False})
 
     cliff = r.get("cliff") or {}
     if ok(cliff.get("female")) or ok(cliff.get("male")):
-        st.markdown(f"**Drop-out:** secondary enrolment is **{num(cliff.get('female'))} points lower** than primary "
+        measure = "attendance (MICS survey)" if rh else "enrolment"
+        st.markdown(f"**Drop-out:** secondary {measure} is **{num(cliff.get('female'))} points lower** than primary "
                     f"for girls and **{num(cliff.get('male'))} points lower** for boys "
                     f"({yr(r['provenance'].get('gender', {}).get('year'))}).")
     conf = r.get("confidence", {})
     st.markdown("Data confidence: " + pill(f"learning {conf.get('ery')}", CONF_COLORS.get(conf.get("ery"), GREY))
                 + pill(f"spending {conf.get('spending')}", CONF_COLORS.get(conf.get("spending"), GREY)),
                 unsafe_allow_html=True)
+    if rh:
+        st.caption("This is a floor: it leaves out Local Government pay for primary teachers, federal unity colleges and "
+                   "the FCT, which national sources don't report by level. See the Nigeria page for every step.")
+        st.button("How we built Nigeria's estimate →", on_click=go_to, args=(NIGERIA,))
     if r.get("temporal_alignment_warning"):
         st.caption(f"⚠ Spending is from {yr(r.get('spend_year'))} and learning from {yr(r.get('ery_year'))}: "
                    "read the dollar amounts as approximate.")
@@ -612,12 +639,77 @@ def view_plan():
 # Nigeria
 # ---------------------------------------------------------------------------
 def view_nigeria():
-    step_header(None, "Why can't EduYield price Nigeria's waste yet?")
-    answer("Nigeria has the most out-of-school children in the world, but international data is missing the "
-           "figures needed for a receipt: no recent primary/secondary spending split and no secondary enrolment "
-           "rate. Rather than guess, we show what national sources say.")
+    step_header(None, "How EduYield prices Nigeria from national sources")
+    nat = load_national()
+    est, att = spending_estimate(nat), attendance(nat)
+    ng_raw = scored[scored.iso3 == "NGA"].iloc[0]
+    low = ghost_spend_receipt(nigeria_row(ng_raw, "low", nat), ASSUMPTIONS)
+    high = ghost_spend_receipt(nigeria_row(ng_raw, "high", nat), ASSUMPTIONS)
+    fx = est["fx_ngn_per_usd"]
+
+    def naira(v):
+        return f"₦{v / 1e9:,.0f}B"
+
+    answer("International data can't price Nigeria's waste: it has no primary/secondary spending split and no "
+           "secondary enrolment by gender. So we rebuilt those inputs from Nigerian sources and ran the same formula "
+           f"as every other country. Result: at least <b>{usd(low['ghost_spend_avoidable_usd'])}–"
+           f"{usd(high['ghost_spend_avoidable_usd'])}</b> a year in avoidable Ghost Spend "
+           f"({naira(low['ghost_spend_avoidable_usd'] * fx)}–{naira(high['ghost_spend_avoidable_usd'] * fx)}).")
+
+    k1, k2, k3 = st.columns(3)
+    with k1.container(border=True):
+        st.metric("Primary + secondary spending, 2022", f"{usd(est['low']['usd'])}–{usd(est['high']['usd'])}",
+                  help="States' actual education spending (NGF 2024) scoped to primary + secondary, plus federal UBEC "
+                       "transfers in the upper bound. Converted at the World Bank 2022 rate.")
+        st.caption(f"{naira(est['low']['ngn'])}–{naira(est['high']['ngn'])}")
+    with k2.container(border=True):
+        st.metric("Learning yield", pct(ng_raw["ery"]), help="World Bank Human Capital Index 2020.")
+        st.caption(f"Typical country: {pct(scored.ery.median())}")
+    with k3.container(border=True):
+        st.metric("Avoidable Ghost Spend / year", f"{usd(low['ghost_spend_avoidable_usd'])}–"
+                  f"{usd(high['ghost_spend_avoidable_usd'])}",
+                  help="Spending × (peers' learning yield − Nigeria's). Peers: see Step 2.")
+        st.caption(f"Total vs the world's best: {usd(low['ghost_spend_total_usd'])}–{usd(high['ghost_spend_total_usd'])}")
+
+    st.subheader("How the spending estimate is built")
+    steps = pd.DataFrame([
+        {"Step": "1. States' actual education spending, 36 states",
+         "Lower bound": naira(est["state_actual_ngn"]), "Upper bound": naira(est["state_actual_ngn"]),
+         "Source": "NGF 2024 review, p. 8 (Figure 2)"},
+        {"Step": "2. Share for primary + secondary",
+         "Lower bound": f"{est['share_direct']:.1%} (budget lines tagged to these levels)",
+         "Upper bound": f"{est['share_prorata']:.1%} (ministry overhead spread across levels)",
+         "Source": "NGF 2024 review, p. 17 (Table 2, 2022 budgets)"},
+        {"Step": "3. Federal basic-education transfers (UBEC)",
+         "Lower bound": "not added (already inside state budgets)", "Upper bound": f"+ {naira(est['ubec_ngn'])}",
+         "Source": "UBEC audited accounts 2022, pp. 18, 23–25"},
+        {"Step": "4. Primary + secondary spending",
+         "Lower bound": naira(est["low"]["ngn"]), "Upper bound": naira(est["high"]["ngn"]),
+         "Source": "steps 1–3"},
+        {"Step": f"5. In US dollars (₦{fx:,.2f} per $)",
+         "Lower bound": usd(est["low"]["usd"]), "Upper bound": usd(est["high"]["usd"]),
+         "Source": "World Bank official rate, 2022"},
+    ])
+    st.dataframe(steps, hide_index=True, width="stretch")
+    st.caption("Both bounds are a floor: Local Government pay for primary teachers, federal unity colleges and the FCT "
+               "are not reported by level in these sources. The report has no actual spending split by level, so 2022 "
+               "budget shares are applied to 2022 actual spending.")
+
+    st.subheader("Who leaves school between primary and secondary")
+    att_df = pd.DataFrame([
+        {"": "Girls", "Primary": f"{att['prim']['f']:.1f}%", "Secondary": f"{att['sec']['f']:.1f}%",
+         "Drop-off (points)": f"{att['cliff']['f']:.1f}"},
+        {"": "Boys", "Primary": f"{att['prim']['m']:.1f}%", "Secondary": f"{att['sec']['m']:.1f}%",
+         "Drop-off (points)": f"{att['cliff']['m']:.1f}"},
+    ])
+    st.dataframe(att_df, hide_index=True, width="stretch")
+    st.caption(f"Adjusted net attendance, MICS 2021 (secondary = average of junior and senior). Nationally, boys drop "
+               f"off more (girls per boy in secondary: {att['gpi_sec']:.2f}), so the Step 4 safeguard protects boys. "
+               "National averages hide large regional gaps: in parts of the north, girls are far behind.")
+
     facts = load_nigeria_facts()
     picks = [0, 3, 8, 6]  # out-of-school, foundational learning, unaccessed UBEC funds, federal budget
+    st.subheader("Context")
     cols = st.columns(4)
     for col, i in zip(cols, picks):
         if i < len(facts):
@@ -628,23 +720,17 @@ def view_nigeria():
                          f"target='_blank'>{html.escape(str(f['source_name']))}</a></div></div>",
                          unsafe_allow_html=True)
     st.write("")
-    ng = scored[scored.iso3 == "NGA"].iloc[0]
-    st.markdown(
-        f"**What we do know:** children get **{pct(ng['ery'])}** of the learning their school years could deliver "
-        f"(the typical country: {pct(scored.ery.median())}). Only **{num(ng['elec_rural'])}%** of rural homes "
-        "have electricity, so one tablet per pupil would be the wrong buy.")
-    st.markdown("**What's missing:** " + pill("spending split by level", "#9B2C2C") + pill("drop-out to secondary",
-                "#9B2C2C") + pill("out-of-school count (World Bank)", "#9B2C2C"), unsafe_allow_html=True)
-    st.info("**What would unlock it:** state-level spending by level (SUBEB budgets, UBEC releases) and enrolment by "
-            "gender. EduYield's data model already accepts state rows; this is on our roadmap.")
-    with st.expander("All 10 sourced facts"):
+    with st.expander("Every input, with its source and page"):
+        src = pd.DataFrame(nat.values())[["key", "value", "unit", "year", "source_name", "page", "url", "found_by"]]
+        st.dataframe(src, hide_index=True, width="stretch",
+                     column_config={"url": st.column_config.LinkColumn("link")})
+    with st.expander("All 10 context facts"):
         st.dataframe(facts[["fact", "value", "year", "source_name", "url"]], hide_index=True, width="stretch",
                      column_config={"url": st.column_config.LinkColumn("link")})
-        st.caption(f"World Bank also reports all-level education spending of {num(ng['edu_exp_pct_gdp'], 2)}% of GDP "
-                   f"({usd(ng['edu_spend_total_nominal_usd'])}, {yr(ng.get('edu_exp_pct_gdp_year'))}). That looks like "
-                   "federal spending only, so EduYield does not use it.")
+    st.info("**Next step:** the same method works state by state (each state's budget by level plus its MICS "
+            "attendance), which would show where in Nigeria school money turns into the least learning.")
     c1, c2 = st.columns(2)
-    c1.button("See Nigeria's learning data →", on_click=go_to, args=(STEPS[0], "NGA"), width="stretch")
+    c1.button("See Nigeria step by step →", type="primary", on_click=go_to, args=(STEPS[0], "NGA"), width="stretch")
     c2.button("Back to home", on_click=go_to, args=(HOME,), width="stretch")
 
 

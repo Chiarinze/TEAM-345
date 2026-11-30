@@ -51,7 +51,7 @@ You pick a country and go through four steps. Every step opens with a plain-Engl
 | **3 · Materials** | Books or tablets: what does each option cost, and what does it waste? | Five-year cost, paper, e-waste and CO₂e for 100,000 pupils: yearly printed books vs one tablet per pupil vs the option that fits the country's electricity supply |
 | **4 · Plan** | You have a budget. Where should it go? | An optimised split across four kinds of spending, with safeguards, projected outcomes and a **one-page policy brief** to download |
 
-A separate **Nigeria** page explains why international data cannot yet price Nigeria's Ghost Spend and shows ten sourced national facts instead.
+**Nigeria** gets special treatment: international data has no primary/secondary spending split or secondary enrolment by gender for Nigeria, so EduYield rebuilds those inputs from Nigerian sources and runs the same formula (see [Nigeria: priced from national sources](#nigeria-priced-from-national-sources)).
 
 ## A worked example: Côte d'Ivoire
 
@@ -140,6 +140,21 @@ It is a **linear program** solved with SciPy's HiGHS solver (`scipy.optimize.lin
 
 > **Important:** the impact-per-dollar coefficients in [`config/coef_table.csv`](config/coef_table.csv) are **provisional team assumptions**, not evidence-backed estimates. Step 4 outcomes are illustrative scenarios that show how the method works; the app labels them that way.
 
+### Nigeria: priced from national sources
+
+World Bank data has Nigeria's learning yield (49% in 2020) but not the spending split or the gender enrolment data that the receipt needs. Instead of leaving Nigeria blank or guessing, [`src/nigeria_estimate.py`](src/nigeria_estimate.py) fills exactly those inputs from sourced figures in [`config/nigeria_national.csv`](config/nigeria_national.csv) (value, year, source, page and link for each), and the app runs the same `ghost_spend_receipt()` as for every other country.
+
+| Step | Lower bound | Upper bound | Source |
+|---|---|---|---|
+| States' actual education spending (36 states, 2022) | ₦1,010B | ₦1,010B | NGF *Education Sector Expenditure & Institutional Review* 2024, p. 8 |
+| Share for primary + secondary | 32.2% (budget lines tagged to these levels) | 48.1% (ministry overhead spread across levels) | same report, p. 17, Table 2 (2022 budgets) |
+| Federal basic-education transfers (UBEC) | not added (already booked in state budgets) | + ₦89B | UBEC audited accounts 2022, pp. 18, 23–25 |
+| **Primary + secondary spending** | **₦326B ($764M)** | **₦575B ($1.35B)** | World Bank 2022 rate, ₦425.98 per $ |
+
+Result: **at least $178M–$315M a year** of avoidable Ghost Spend (₦76B–₦134B), and $386M–$682M against the world's best systems. Drop-out and gender come from the 2021 MICS survey (NBS and UNICEF): secondary attendance is 19 points below primary for girls and 23 for boys, so nationally boys drop off more and the Step 4 safeguard protects boys. National averages hide large regional gaps.
+
+Both bounds are a **floor**: Local Government pay for primary teachers, federal unity colleges and the FCT are not reported by level in these sources. The national figures were gathered and checked by the team (state spending: Lawal Abdulmuiz; UBEC and MICS: Onabiyi Samson Ayomide), including three data-integrity issues in the NGF report that we avoided (a mislabelled sentence on p. xi, an arithmetic overflow in one 2021 row, and the June 2023 exchange-rate unification, which is why 2022 is the base year).
+
 ### Policy brief
 
 The brief is a one-page Markdown file built only from the numbers computed in Steps 1–4: the waste range, the peers, the materials choice, the budget plan, the evidence tier of each lever and the data caveats. Nothing in it is typed by hand.
@@ -150,7 +165,7 @@ The brief is a one-page Markdown file built only from the numbers computed in St
 |---|---|
 | **A range, not one "waste" number** | Measured against the world's best systems, even strong countries show a shortfall. The *avoidable* figure, based on similar countries that already do better, is the realistic target, so we show both. |
 | **Missing data stays missing** | No value is filled in silently. Every number carries its year and a quality tier: Observed (2018–2021), Recent (2015–2017), Historical (2010–2014) or Missing. The app warns when spending and learning come from different years. |
-| **Nigeria gets its own page instead of an estimate** | Nigeria has the most out-of-school children in the world, but World Bank data has no primary/secondary spending split and no secondary enrolment rate. Guessing would undermine every other number, so we show sourced national facts and what data would unlock a receipt. |
+| **Nigeria priced from national sources, as a range** | Nigeria has the most out-of-school children in the world, but World Bank data can't price it. Rather than guess, we rebuilt the two missing inputs from Nigerian public-finance and survey data, kept every step visible, and show a lower and upper bound instead of one number. |
 | **"Fits the grid", not "go digital"** | A device that cannot be charged becomes e-waste. Matching the option to rural electricity access is the core SDG 12 idea in Step 3. |
 | **Peers within the same income group** | Comparing Côte d'Ivoire with Finland teaches little. Comparing it with Senegal and Kenya shows what is achievable with similar resources. |
 | **A linear program with explicit safeguards** | Every constraint is a readable rule a ministry can question (bundling, equity floor, no one-to-one devices). The solver is transparent, fast and deterministic. |
@@ -164,17 +179,19 @@ The brief is a one-page Markdown file built only from the numbers computed in St
 | [World Bank World Development Indicators](https://data.worldbank.org/) (API v2) | Spending, enrolment, population, GDP, electricity, pupil-teacher ratio, out-of-school children |
 | [World Bank Human Capital Index](https://www.worldbank.org/en/publication/human-capital) | Learning-adjusted years of school, expected years of school |
 | [Our World in Data](https://ourworldindata.org/) / UNESCO Institute for Statistics | Long-run schooling access, gender enrolment, out-of-school data |
-| UNICEF Nigeria, MICS 2021, UBEC, Nigerian federal budget (via news sources) | Nigeria page (links in [`config/nigeria_facts.csv`](config/nigeria_facts.csv)) |
+| [NGF Education Sector Expenditure & Institutional Review 2024](http://ngfrepository.org.ng:8080/jspui/handle/123456789/6306), [UBEC audited financial statements 2022](https://documents1.worldbank.org/curated/en/099090524022030159/pdf/P160430-80040e44-7304-45b5-93e7-29ca5db9aff1.pdf), [Nigeria MICS 2021](https://www.unicef.org/nigeria/media/6316/file/2021%20MICS%20full%20report%20.pdf) | Nigeria spending and attendance estimate ([`config/nigeria_national.csv`](config/nigeria_national.csv)) |
+| UNICEF Nigeria, MICS 2021, UBEC, Nigerian federal budget (via news sources) | Nigeria context facts ([`config/nigeria_facts.csv`](config/nigeria_facts.csv)) |
 | Manufacturer product carbon reports (Apple, Amazon, Dell, Getac), UK DESNZ conversion factors, Ember, World Bank textbook studies | Materials model constants (links in [`config/assumptions.csv`](config/assumptions.csv)) |
 
-**Coverage:** 217 countries in the panel; 172 with a learning yield; 153 with primary + secondary spending; 134 with a full Ghost Spend receipt.
+**Coverage:** 217 countries in the panel; 172 with a learning yield; 153 with primary + secondary spending; 134 with a full Ghost Spend receipt from international data, plus Nigeria from national sources.
 
 ## Limitations
 
 - **Step 4 coefficients are team assumptions.** The method is real; the impact numbers are illustrative until they are calibrated against evaluations (for example, the Global Education Evidence Advisory Panel's cost-effectiveness reviews).
 - **Spending and learning years can differ.** The app shows both years and lowers its confidence label when the gap is large.
 - **Rural electricity is a stand-in for school electricity**, which is not reported for most countries.
-- **National averages hide regional gaps.** State-level analysis (starting with Nigeria's state basic education budgets) is the natural next step; the data model already accepts sub-national rows.
+- **Nigeria's estimate is a floor built from budget shares.** The NGF report has no actual spending split by level, so 2022 budget shares are applied to 2022 actual spending; LGA teacher pay is not included.
+- **National averages hide regional gaps.** The Nigeria method works state by state (each state's budget by level plus its MICS attendance), which is the natural next step.
 - **Peers are associations, not causes.** They point to where to look, not what to copy.
 
 ## Run it on your computer
@@ -227,9 +244,10 @@ This re-reads the files in `data/raw/`, refreshes World Bank indicators through 
 python -m pytest tests -q
 ```
 
-**41 tests** cover:
+**46 tests** cover:
 
 - **Materials model (Module C):** every constant has a value range and source; grid-tier thresholds; missing electricity data is flagged; paper totals match a hand calculation; one tablet per pupil never beats the grid-matched option in low-power countries; durable print cuts paper; sensitivity scales outputs; bad inputs are rejected.
+- **Nigeria estimate:** every input has a year and link; spending matches a hand calculation; attendance gives the right drop-off and parity; the receipt uses the standard formula; only Nigeria can be estimated this way.
 - **Optimiser (Module D):** the budget is never exceeded; diminishing returns spread the budget; the bundling rule holds; the equity floor goes to girls or boys as the data says; infeasible floors are explained; bad inputs are rejected; one device per pupil is never offered; countries with missing data still solve; the fallback obeys the same rules; splits differ between real countries; no solar money where every rural home has power; every country in the panel runs.
 
 ## Deploy your own copy
@@ -257,6 +275,7 @@ src/
   peer_engine.py             Step 2: income baseline, residuals, peers
   circular_matrix.py         Step 3: materials lifecycle model
   optimizer.py               Step 4: budget optimiser (SciPy HiGHS)
+  nigeria_estimate.py        Nigeria inputs from national sources
   brief_exporter.py          one-page policy brief
 views/
   modality_view.py           full materials simulator (inside Step 3)
@@ -264,13 +283,14 @@ views/
 config/
   assumptions.csv            materials constants with low/base/high values and sources
   coef_table.csv             optimiser coefficients (provisional team assumptions)
-  nigeria_facts.csv          sourced facts for the Nigeria page
+  nigeria_national.csv       Nigeria spending and attendance inputs, each with source, page and link
+  nigeria_facts.csv          context facts for the Nigeria page
 data/
   raw/                       source files and cached World Bank downloads
   processed/                 master and scored panels read by the app
   stub/                      synthetic rows for interface development only
 
-tests/                       pytest suite (41 tests)
+tests/                       pytest suite (46 tests)
 docs/screenshots/            images used in this README
 CONTRACT.md                  function signatures shared between modules
 MODULE_C_NOTES.md            materials model notes
@@ -281,8 +301,8 @@ PITCH_STORY.md               evidence sheet behind the pitch numbers
 
 **Team 345**
 
-- **Lawal Abdulmuiz** (team lead): product specification, data panels, learning yield and Ghost Spend (Module A), peer engine (Module B), optimiser coefficients, pitch story
-- **Onabiyi Samson Ayomide**: World Bank data pipeline, coverage report, materials lifecycle model and simulator (Module C), materials assumptions and sources, policy brief exporter, Nigeria facts
-- **Chidera Arinze**: Streamlit app and user experience, budget optimiser (Module D), tests, deployment, documentation
+- **Lawal Abdulmuiz** (team lead): product specification, data panels, learning yield and Ghost Spend (Module A), peer engine (Module B), optimiser coefficients, Nigeria state spending data, pitch story
+- **Onabiyi Samson Ayomide**: World Bank data pipeline, coverage report, materials lifecycle model and simulator (Module C), materials assumptions and sources, policy brief exporter, Nigeria facts, UBEC and MICS data
+- **Chidera Arinze**: Streamlit app and user experience, budget optimiser (Module D), Nigeria estimate module, tests, deployment, documentation
 
 Built for the 10Alytics Global Hackathon 2026.
