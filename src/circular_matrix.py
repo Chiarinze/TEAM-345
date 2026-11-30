@@ -124,7 +124,7 @@ def scenario_lifecycle(modality: str, num_learners: int, grid_tier: int, assumpt
                        horizon_years: int = 5, scale: float = 0.0, only: str | None = None) -> dict:
     """One scenario's 5-year footprint: {'tco_usd', 'paper_t', 'ewaste_kg', 'co2e_t'}.
 
-    `modality` is one of SCENARIOS. Matches the per-modality call in CONTRACT.md.
+    `modality` is one of SCENARIOS. Matches the per-modality call used by the app.
     """
     v = _values(assumptions, scale, only)
     L, H = float(num_learners), float(horizon_years)

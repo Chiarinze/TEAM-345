@@ -3,7 +3,7 @@
 10Alytics Global Hackathon 2026 · Education track · SDG 12 (with SDG 4)
 Run locally:  streamlit run app.py
 
-Pages only display function outputs; metric logic lives in src/ (contract in CONTRACT.md).
+Pages only display function outputs; metric logic lives in src/.
 Every page follows one template: a question, a plain-English answer, three key numbers,
 one simple chart, then details tucked into expanders.
 """

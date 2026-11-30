@@ -288,13 +288,9 @@ config/
 data/
   raw/                       source files and cached World Bank downloads
   processed/                 master and scored panels read by the app
-  stub/                      synthetic rows for interface development only
 
 tests/                       pytest suite (46 tests)
 docs/screenshots/            images used in this README
-CONTRACT.md                  function signatures shared between modules
-MODULE_C_NOTES.md            materials model notes
-PITCH_STORY.md               evidence sheet behind the pitch numbers
 ```
 
 ## Team

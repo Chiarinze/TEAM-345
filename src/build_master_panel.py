@@ -1,6 +1,6 @@
 """Build EduYield's country-level panel from normalized source CSV files.
 
-Input file shapes and panel columns are frozen in CONTRACT.md. This module does
+Input file shapes and panel columns are fixed. This module does
 not fetch data or impute missing values; fetch_wb.py and source-data adapters own
 those steps.
 """
