@@ -9,6 +9,7 @@ one simple chart, then details tucked into expanders.
 """
 from __future__ import annotations
 
+import base64
 import html
 import math
 from pathlib import Path
@@ -35,22 +36,29 @@ PEER_MIN_POPULATION = 1_000_000  # same filter as src/build_scored_panel.py (no 
 
 HOME = "Home"
 STEPS = ["1 · Waste", "2 · Peers", "3 · Materials", "4 · Plan"]
-NIGERIA = "🇳🇬 Nigeria"
+NIGERIA = "Nigeria"
 PAGES = [HOME, *STEPS, NIGERIA]
 
 GREEN, GREEN_LIGHT, AMBER, RED, GREY, INK = "#1F6F54", "#DCEFE6", "#B7791F", "#C0392B", "#C9CED6", "#1F2933"
 PLAIN_LEVERS = {1: "Better teaching + reusable books", 2: "Solar hubs & shared devices",
                 3: "Keeping children in school", 4: "Sustainability lessons"}
 
-st.set_page_config(page_title="EduYield", page_icon="🎓", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="EduYield", page_icon=str(ROOT / "assets" / "favicon.png"), layout="wide",
+                   initial_sidebar_state="collapsed")
+LOGO_SRC = "data:image/svg+xml;base64," + base64.b64encode((ROOT / "assets" / "logo.svg").read_bytes()).decode()
 
 st.markdown(f"""
 <style>
 [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"], header[data-testid="stHeader"] {{display: none;}}
 .block-container {{padding-top: 1.4rem; max-width: 1120px;}}
 h1 {{font-size: 2.0rem !important; line-height: 1.2 !important;}}
-.ey-brand {{font-size: 1.35rem; font-weight: 800; color: {INK}; letter-spacing: -0.01em;}}
-.ey-brand span {{color: {GREEN};}}
+.ey-brand {{font-size: 1.45rem; font-weight: 800; color: {INK}; letter-spacing: -0.01em; display: flex;
+  align-items: center; gap: 10px;}}
+.ey-logo {{width: 36px; height: 36px; flex: 0 0 36px;}}
+/* Step tabs: a little larger so they match the logo and the country box */
+[data-testid="stButtonGroup"] button {{min-height: 46px; padding: 0.45rem 1.05rem;}}
+[data-testid="stButtonGroup"] button p {{font-size: 1.02rem;}}
+.ey-word span {{color: {GREEN};}}
 .ey-tag {{color: #6B7280; font-size: 0.85rem; margin-top: -2px;}}
 .ey-step {{color: {GREEN}; font-weight: 700; font-size: 0.8rem; letter-spacing: 0.08em; text-transform: uppercase;}}
 .ey-answer {{background: {GREEN_LIGHT}; border-left: 5px solid {GREEN}; border-radius: 8px;
@@ -216,7 +224,7 @@ if "page" not in st.session_state:
 
 top_l, top_m, top_r = st.columns([1.05, 4.1, 1.45], vertical_alignment="center")
 with top_l:
-    st.markdown("<div class='ey-brand'>🎓 Edu<span>Yield</span></div>"
+    st.markdown(f"<div class='ey-brand'><img src='{LOGO_SRC}' alt='' class='ey-logo'><span class='ey-word'>Edu<span>Yield</span></span></div>"
                 "<div class='ey-tag'>School money → learning</div>", unsafe_allow_html=True)
 with top_m:
     st.segmented_control("Go to", PAGES, key="page", required=True, on_change=keep_page,
@@ -342,7 +350,7 @@ def view_waste():
     spend, total, avoid = r["spend_usd"], r["ghost_spend_total_usd"], r.get("ghost_spend_avoidable_usd")
     rh = receipt_high
     if rh:
-        st.markdown(pill("🇳🇬 Estimate from Nigerian sources: NGF 2024, UBEC 2022, MICS 2021", GREEN),
+        st.markdown(pill("Estimate from Nigerian sources: NGF 2024, UBEC 2022, MICS 2021", GREEN),
                     unsafe_allow_html=True)
         answer(f"States and the federal government spent an estimated <b>{usd(spend)}–{usd(rh['spend_usd'])}</b> on "
                f"primary and secondary schools in {yr(r.get('spend_year'))}. Children got <b>{pct(r['ery'])}</b> of "
